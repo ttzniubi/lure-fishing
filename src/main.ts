@@ -56,13 +56,14 @@ import {
   restoreBackup,
   downloadJson,
 } from "./store";
-import { WaterEngine, type FishingStatus } from "./engine";
+import type { WaterEngine, FishingStatus } from "./engine";
 import { playTone } from "./sound";
 import {
   IS_STUDY,
   STUDY_PHOTO,
   STUDY_RECORD,
   STUDY_VERSION,
+  STUDY_CLIENT_BUILD,
   taskState,
 } from "./study";
 const store = new SaveStore();
@@ -71,6 +72,8 @@ const modalRoot = document.querySelector<HTMLDivElement>("#modal-root")!;
 let engine: WaterEngine | undefined,
   modalEngine: WaterEngine | undefined,
   mapCleanup: (() => void) | undefined;
+let tankReady: Promise<void> = Promise.resolve();
+let engineLoadRevision = 0;
 let toastTimer: ReturnType<typeof setTimeout>,
   modalUrls: string[] = [];
 let route = "",
@@ -94,7 +97,10 @@ const surveyBridge =
   window.parent !== window &&
   /^[a-zA-Z0-9-]{8,80}$/.test(surveyParams.get("bridge") || "") &&
   [1, 2, 3, 4].includes(surveyTask);
-function surveyEvent(event: "ready" | "goal" | "error") {
+function surveyEvent(
+  event: "ready" | "goal" | "error" | "progress",
+  detail = "",
+) {
   if (surveyBridge)
     window.parent.postMessage(
       {
@@ -102,6 +108,8 @@ function surveyEvent(event: "ready" | "goal" | "error") {
         bridge: surveyParams.get("bridge"),
         task: surveyTask,
         event,
+        detail,
+        build: STUDY_CLIENT_BUILD,
       },
       location.origin,
     );
@@ -150,6 +158,7 @@ function go(next: string) {
   else location.hash = `/${next}`;
 }
 function dispose() {
+  engineLoadRevision++;
   engine?.destroy();
   engine = undefined;
   mapCleanup?.();
@@ -170,6 +179,8 @@ function modal(title: string, body: string, cls = "") {
   closeModal();
   modalRoot.innerHTML = `<dialog class="modal ${cls}" aria-label="${esc(title)}"><div class="modal-header"><div><span class="eyebrow">LURE / FIELD NOTES</span><h2>${title}</h2></div><button class="icon-btn" data-action="close-modal" aria-label="关闭">×</button></div><div class="modal-body">${body}</div></dialog>`;
   const d = modalRoot.querySelector("dialog")!;
+  if (typeof d.showModal !== "function")
+    throw Error("当前浏览器不支持试玩对话框，请更新系统浏览器后重试。");
   d.addEventListener("cancel", (e) => {
     e.preventDefault();
     userCloseModal();
@@ -254,8 +265,11 @@ function render() {
         `<a href="#/${k}" class="${route === k ? "active" : ""}" ${route === k ? 'aria-current="page"' : ""}>${icon(i)}<span>${t}</span></a>`,
     )
     .join("")}</nav>`;
-  if (route === "home" || route === "tank") mountTank();
-  if (route === "fishing") mountFishing();
+  if (route === "home" || route === "tank") {
+    tankReady = mountTank();
+    void tankReady.catch(() => {});
+  }
+  if (route === "fishing") void mountFishing();
   if (route === "maps" && mapTab === "spots") void mountSpots();
   if (route === "journal") void loadThumbnails();
 }
@@ -298,7 +312,7 @@ async function useStudyPhoto() {
   // The task seed already stored this image. Do not fetch it again after timing starts.
   let blob = await getPhoto(STUDY_PHOTO);
   if (!blob) {
-    const response = await fetch(assetUrl("assets/study-catch.png"));
+    const response = await fetch(assetUrl("assets/study-catch.webp"));
     if (!response.ok) throw Error("示例照片加载失败，请重新载入任务");
     blob = await response.blob();
   }
@@ -323,24 +337,44 @@ async function startStudyTask(task: number) {
   const participant = surveyBridge
     ? "匿名试玩"
     : control?.value.trim() || "P01";
-  sessionStorage.setItem("study-participant", participant);
   const buttons = app.querySelectorAll<HTMLButtonElement>(
     '[data-action="study-start"]',
   );
   buttons.forEach((b) => (b.disabled = true));
   try {
-    const response = await fetch(assetUrl("assets/study-catch.png"));
-    if (!response.ok) throw Error("示例照片加载失败，请重试");
-    await savePhoto(STUDY_PHOTO, await response.blob());
+    sessionStorage.setItem("study-participant", participant);
+    surveyEvent("progress", "正在准备示例照片");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    let blob: Blob;
+    try {
+      const response = await fetch(assetUrl("assets/study-catch.webp"), {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw Error("示例照片下载失败，请重新载入。");
+      blob = await response.blob();
+    } catch (error) {
+      if ((error as Error).name === "AbortError")
+        throw Error("示例照片下载超时，请重试或改用系统浏览器打开。");
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+    surveyEvent("progress", "正在准备本机照片存储");
+    await savePhoto(STUDY_PHOTO, blob);
     store.replace(taskState(task, participant));
     studyPhotoBlob = undefined;
     journalFilter = "all";
     history.replaceState(null, "", task === 3 ? "#/tank" : "#/journal");
     render();
+    if (task === 3) {
+      surveyEvent("progress", "正在载入像素水域");
+      await tankReady;
+    }
     if (task === 1) {
       modal(
         "记录今天的鱼获",
-        `<div class="study-camera"><img src="${APP_BASE}assets/study-catch.png" alt="待拍摄的大口黑鲈"><span class="badge gold">模拟相机</span></div><p>测试使用这尾示例鱼获，无需开启系统相机。</p>${btn("拍摄这尾鱼", "study-capture", "coral")}`,
+        `<div class="study-camera"><img src="${APP_BASE}assets/study-catch.webp" alt="待拍摄的大口黑鲈"><span class="badge gold">模拟相机</span></div><p>测试使用这尾示例鱼获，无需开启系统相机。</p>${btn("拍摄这尾鱼", "study-capture", "coral")}`,
       );
     } else if (task === 2) {
       await recordDetail(STUDY_RECORD);
@@ -367,13 +401,12 @@ async function startStudyTask(task: number) {
     if (surveyBridge) {
       document.querySelectorAll('a[href="#/study"]').forEach((a) => a.remove());
       // Exclude asset loading from task timing. Parent starts its clock on ready.
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
+      // Embedded WebViews may throttle animation callbacks behind the loading layer.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
       surveyEvent("ready");
     }
   } catch (error) {
-    surveyEvent("error");
+    surveyEvent("error", (error as Error).message || "任务未能载入，请重试。");
     buttons.forEach((b) => (b.disabled = false));
     throw error;
   }
@@ -416,10 +449,26 @@ function petDetails(p: Pet) {
 function tankPage() {
   return `${heading("A WORLD THAT GROWS WITH YOU", "我的赛博鱼缸", "从实拍鱼获到像素伙伴，每一尾都有自己的大小与成长。", btn("切换水域", "go-maps", "indigo"))}<div class="tank-layout"><div>${theatre("large-theatre")}<div class="tank-actions">${btn("鱼食背包", "food-bag", "mint")}${btn("拍鱼入缸", "record-photo", "coral")}${btn("前往钓场", "go-fishing", "gold")}</div></div>${petDetails(pet())}</div>${sectionHead("MEET YOUR CREW", `我的鱼群 <small>${S().pets.length} 尾</small>`, btn("鱼获入缸", "go-journal", "indigo"))}<div class="pet-grid">${S().pets.map(petCard).join("")}</div>`;
 }
-function mountTank() {
+async function engineClass(host: HTMLElement) {
+  host.textContent = "正在载入像素水域…";
+  try {
+    const { WaterEngine: Engine } = await import("./engine");
+    if (!host.isConnected) return null;
+    host.textContent = "";
+    return Engine;
+  } catch {
+    if (host.isConnected)
+      host.textContent = "水域资源载入失败，请重新打开本页后重试。";
+    throw Error("像素水域资源未能下载完成，请重新载入。");
+  }
+}
+async function mountTank() {
+  const revision = engineLoadRevision;
   const host = document.querySelector<HTMLElement>("#game-canvas");
   if (!host) return;
-  engine = new WaterEngine(host, {
+  const Engine = await engineClass(host);
+  if (!Engine || revision !== engineLoadRevision) return;
+  engine = new Engine(host, {
     mode: "tank",
     state: S,
     onFish: (id) => {
@@ -544,34 +593,40 @@ function fishingPage() {
   fishingStatus = undefined;
   return `${heading("CAST A LINE. CATCH A MOMENT.", "像素钓场", `${MAPS[s.activeMap].name} · 抛投、等口、扬竿，在绿区稳稳收线。`, btn("换个水域", "go-maps", "indigo"))}<div class="fishing-layout"><section><div class="fishing-theatre"><div id="game-canvas" class="game-canvas" role="img" aria-label="可操控的像素钓鱼游戏"></div><span class="game-engine-badge">PHASER ENGINE / LIVE</span></div><div class="fishing-controls" aria-live="polite"><div><h2 id="fishing-title">水面安静，准备抛投</h2><p id="fishing-hint">按住抛投，再松开。或按空格快速抛投。</p></div><div class="reel-score"><span id="hit-count">◆ 0 / 3</span><span id="miss-count">张力 0 / 3</span></div><button id="fishing-action" class="pixel-btn gold wide" data-action="fish-action">按住抛投 · 松开出竿</button><div id="catch-result"></div></div></section><aside class="game-guide"><span class="eyebrow">FIELD GUIDE / 01</span><h2>把握每一次咬口。</h2><ol><li><span>01</span><div><strong>抛投入水</strong><p>按住按钮蓄力，松开将拟饵送入水中。</p></div></li><li><span>02</span><div><strong>及时扬竿</strong><p>出现咬口提示后，在 2.2 秒内扬竿。</p></div></li><li><span>03</span><div><strong>绿区收线</strong><p>金色游标进入薄荷绿区时点击，成功 3 次即可钓获。</p></div></li></ol><div class="guide-gear"><h3>本次装备加成</h3><p>绿区宽度 +${Math.round(b.control * 100)}%</p><p>奖励金币 +${b.coins}</p><a href="#/gear" class="text-link">调整路亚搭配</a></div><div class="possible-fish"><h3>可能遇见</h3>${MAPS[s.activeMap].species.map((k) => `<div>${fishImage({ species: k })}<span>${SPECIES[k].name}</span></div>`).join("")}</div><p class="fineprint">失误 3 次或长时间未操作，鱼会脱钩。每次鱼获只结算一次。</p></aside></div>`;
 }
-function mountFishing() {
-  engine = new WaterEngine(
-    document.querySelector<HTMLElement>("#game-canvas")!,
-    {
-      mode: "fishing",
-      state: S,
-      onStatus: (status) => {
-        fishingStatus = status;
-        updateFishingUI(status);
-      },
-      onHit: () => playTone(S().settings.sound, "hit"),
-      onCatch: (success, species, length) => {
-        if (catchSettled) return;
-        catchSettled = true;
-        try {
-          lastCatch = mutate(
-            (s) => settleCast(s, castId, success, species, length),
-            false,
-          );
-          updateCoins();
-          if (success) playTone(S().settings.sound, "catch");
-          showCatch();
-        } catch (e) {
-          toast((e as Error).message);
-        }
-      },
+async function mountFishing() {
+  const revision = engineLoadRevision;
+  const host = document.querySelector<HTMLElement>("#game-canvas")!;
+  let Engine;
+  try {
+    Engine = await engineClass(host);
+  } catch {
+    return;
+  }
+  if (!Engine || revision !== engineLoadRevision) return;
+  engine = new Engine(host, {
+    mode: "fishing",
+    state: S,
+    onStatus: (status) => {
+      fishingStatus = status;
+      updateFishingUI(status);
     },
-  );
+    onHit: () => playTone(S().settings.sound, "hit"),
+    onCatch: (success, species, length) => {
+      if (catchSettled) return;
+      catchSettled = true;
+      try {
+        lastCatch = mutate(
+          (s) => settleCast(s, castId, success, species, length),
+          false,
+        );
+        updateCoins();
+        if (success) playTone(S().settings.sound, "catch");
+        showCatch();
+      } catch (e) {
+        toast((e as Error).message);
+      }
+    },
+  });
   const action = document.querySelector<HTMLButtonElement>("#fishing-action")!;
   let held = false;
   action.addEventListener("pointerdown", (e) => {
@@ -817,7 +872,8 @@ function battleLobby() {
       )}</div><p>成长 ${p.growth}/100 · ${p.growth >= 100 ? "这位伙伴已经准备好了。" : "先把伙伴喂养到成鱼，再来切磋。"}</p>${pending ? btn("继续未完成的对战", "resume-battle", "coral", `data-id="${pending.id}"`) : btn("进入竞技 · 自动开战", "start-battle", "coral", p.growth < 100 ? "disabled" : "")}<div class="button-row">${btn("先去喂养", "food-bag", "mint")}${btn("调整装备", "go-gear", "indigo")}</div><p class="fineprint">胜利 +60 金币，惜败 +20 金币。主动退出没有奖励。当前为本机 NPC 对战。</p>`,
   );
 }
-function playBattle(b: Battle) {
+async function playBattle(b: Battle) {
+  engineLoadRevision++;
   engine?.destroy();
   engine = undefined;
   battleReady = false;
@@ -827,27 +883,32 @@ function playBattle(b: Battle) {
     `<div class="battle-theatre"><div id="battle-canvas" class="game-canvas" role="img" aria-label="${esc(p.name)}与水域守卫自动对战"></div></div><div id="battle-summary" class="battle-summary" aria-live="polite"><h3>对战进行中…</h3><p>成长、变异与装备正在发挥作用。</p></div><div class="button-row"><button id="battle-claim" class="pixel-btn gold" data-action="claim-battle" data-id="${b.id}" disabled>结算中…</button>${btn("退出本场", "abandon-battle", "indigo", `data-id="${b.id}"`)}</div><details class="battle-log"><summary>查看回合记录</summary>${b.rounds.map((r) => `<p>第 ${r.round} 回合：造成 ${r.playerDamage} / 受到 ${r.enemyDamage}${r.heal ? ` / 恢复 ${r.heal}` : ""}</p>`).join("")}</details>`,
     "battle-modal",
   );
-  modalEngine = new WaterEngine(
-    document.querySelector<HTMLElement>("#battle-canvas")!,
-    {
-      mode: "battle",
-      state: S,
-      battle: b,
-      onHit: () => playTone(S().settings.sound, "hit"),
-      onBattleEnd: () => {
-        battleReady = true;
-        const summary = document.querySelector("#battle-summary"),
-          claim = document.querySelector<HTMLButtonElement>("#battle-claim");
-        if (summary)
-          summary.innerHTML = `<h3>${b.win ? "胜利！你的伙伴闪闪发光。" : "这一次，守卫更胜一筹。"}</h3><p>${b.win ? "培养的每一步，都在水下得到了回响。" : "继续搭配鱼食、装备与水域共鸣，再来挑战。"}</p>`;
-        if (claim) {
-          claim.disabled = false;
-          claim.textContent = `领取 ${b.reward} 金币`;
-        }
-        playTone(S().settings.sound, b.win ? "catch" : "click");
-      },
+  const host = document.querySelector<HTMLElement>("#battle-canvas")!;
+  let Engine;
+  try {
+    Engine = await engineClass(host);
+  } catch {
+    return;
+  }
+  if (!Engine) return;
+  modalEngine = new Engine(host, {
+    mode: "battle",
+    state: S,
+    battle: b,
+    onHit: () => playTone(S().settings.sound, "hit"),
+    onBattleEnd: () => {
+      battleReady = true;
+      const summary = document.querySelector("#battle-summary"),
+        claim = document.querySelector<HTMLButtonElement>("#battle-claim");
+      if (summary)
+        summary.innerHTML = `<h3>${b.win ? "胜利！你的伙伴闪闪发光。" : "这一次，守卫更胜一筹。"}</h3><p>${b.win ? "培养的每一步，都在水下得到了回响。" : "继续搭配鱼食、装备与水域共鸣，再来挑战。"}</p>`;
+      if (claim) {
+        claim.disabled = false;
+        claim.textContent = `领取 ${b.reward} 金币`;
+      }
+      playTone(S().settings.sound, b.win ? "catch" : "click");
     },
-  );
+  });
 }
 async function handleAction(el: HTMLElement) {
   const a = el.dataset.action!,
@@ -1342,11 +1403,14 @@ if (surveyBridge) {
       '<main class="welcome-panel"><h1>任务载入失败</h1><p>请使用上方的“重新载入”按钮重试。</p></main>';
   });
 }
-if ("serviceWorker" in navigator && import.meta.env.PROD)
-  window.addEventListener("load", () => {
+if ("serviceWorker" in navigator && import.meta.env.PROD && !IS_STUDY) {
+  const registerOffline = () => {
     void navigator.serviceWorker
       .register(assetUrl("sw.js"), { scope: APP_BASE })
       .catch(() => {
         /* The app also works without installation. */
       });
-  });
+  };
+  if (document.readyState === "complete") registerOffline();
+  else window.addEventListener("load", registerOffline, { once: true });
+}

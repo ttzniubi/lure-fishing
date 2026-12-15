@@ -33,7 +33,10 @@ export class SaveStore {
   }
   update<T>(fn: (s: State) => T): T {
     if (!this.state) throw Error("请先创建角色");
-    const next = structuredClone(this.state);
+    const next: State =
+      typeof structuredClone === "function"
+        ? structuredClone(this.state)
+        : JSON.parse(JSON.stringify(this.state));
     const value = fn(next);
     this.replace(next);
     return value;
@@ -45,13 +48,38 @@ export class SaveStore {
 let dbPromise: Promise<IDBDatabase> | undefined;
 function database() {
   return (dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("lure-fishing-photos", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("photos");
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => {
-      dbPromise = undefined;
-      reject(Error("设备无法打开照片存储，请检查浏览器隐私设置"));
+    let settled = false;
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      reject(
+        Error("设备未能打开照片存储，请在系统浏览器打开，并允许网站保存数据。"),
+      );
     };
+    const timeout = setTimeout(fail, 10000);
+    let request: IDBOpenDBRequest;
+    try {
+      request = indexedDB.open("lure-fishing-photos", 1);
+    } catch {
+      fail();
+      return;
+    }
+    request.onupgradeneeded = () => request.result.createObjectStore("photos");
+    request.onsuccess = () => {
+      if (settled) {
+        request.result.close();
+        return;
+      }
+      settled = true;
+      clearTimeout(timeout);
+      resolve(request.result);
+    };
+    request.onerror = fail;
+    request.onblocked = fail;
+  }).catch((error) => {
+    dbPromise = undefined;
+    throw error;
   }));
 }
 export async function savePhoto(key: string, blob: Blob) {

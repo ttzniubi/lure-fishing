@@ -60,11 +60,22 @@
           allow="fullscreen"
           referrerpolicy="same-origin"
         ></iframe>
-        <div id="loading" class="loading">正在准备本项任务…</div>
+        <div id="loading" class="loading">
+          <p id="loading-status" role="status">正在准备本项任务…</p>
+          <p class="fine">
+            如在聊天软件内一直无法载入，可从右上角菜单选择在 Safari /
+            系统浏览器打开。加载等待不计时。
+          </p>
+          <button id="retry-loading" type="button">重新载入</button>
+          <button id="leave-loading" class="link" type="button">
+            返回问卷
+          </button>
+        </div>
       </div>
       <div class="player-foot">
         <span>只操作 App；完成或无法继续时点「结束本项」。</span
         ><button id="reload" class="link" type="button">重新载入</button>
+        <button id="leave-task" class="link" type="button">返回问卷</button>
       </div>
     </section>
     <noscript>请使用支持 JavaScript 的浏览器打开此问卷。</noscript>

@@ -484,6 +484,8 @@ function startTask(n) {
     hiddenSec: 0,
     hiddenStart: null,
     timedOut: false,
+    loadStage: "正在下载试玩界面",
+    loadFailed: false,
   };
   $("#questionnaire").hidden = true;
   $(".site-head").hidden = true;
@@ -493,7 +495,7 @@ function startTask(n) {
   $("#goal-details").open = true;
   $("#finish").disabled = true;
   $("#clock").textContent = "正在载入";
-  $("#loading").textContent = "正在准备本项任务…";
+  $("#loading-status").textContent = "正在准备本项任务…";
   $("#loading").hidden = false;
   const url = new URL("../", location.href);
   url.search = new URLSearchParams({
@@ -506,9 +508,9 @@ function startTask(n) {
   $("#app-frame").src = url.href;
   clearTimeout(loadingTimer);
   loadingTimer = setTimeout(() => {
-    if (active && !active.start)
-      $("#loading").textContent =
-        "任务尚未载入成功，请检查网络后点“重新载入”。载入等待不计时。";
+    if (active && active.start === null && !active.loadFailed)
+      $("#loading-status").textContent =
+        `${active.loadStage}，等待时间较长。可以重试或返回问卷，再从系统浏览器打开。`;
   }, 30000);
 }
 window.addEventListener("message", (e) => {
@@ -528,6 +530,8 @@ window.addEventListener("message", (e) => {
   if (m.event === "ready" && active.start === null) {
     clearTimeout(loadingTimer);
     active.start = performance.now();
+    active.clientBuild =
+      typeof m.build === "string" ? m.build.slice(0, 60) : "WEB24.1-BASE";
     active.startedAt = new Date().toISOString();
     $("#loading").hidden = true;
     $("#finish").disabled = false;
@@ -539,8 +543,22 @@ window.addEventListener("message", (e) => {
     active.goalElapsedSec = Math.round(
       (performance.now() - active.start) / 1000,
     );
-  } else if (m.event === "error")
-    $("#loading").textContent = "任务载入失败，请点“重新载入”重试。";
+  } else if (
+    m.event === "progress" &&
+    active.start === null &&
+    !active.loadFailed
+  ) {
+    active.loadStage =
+      typeof m.detail === "string" ? m.detail.slice(0, 200) : "正在准备任务";
+    $("#loading-status").textContent = active.loadStage + "…";
+  } else if (m.event === "error" && active.start === null) {
+    clearTimeout(loadingTimer);
+    active.loadFailed = true;
+    $("#loading-status").textContent =
+      typeof m.detail === "string" && m.detail
+        ? m.detail.slice(0, 200)
+        : "任务未能载入，请重试或改用系统浏览器打开。";
+  }
 });
 function tick() {
   if (!active?.start) return;
@@ -572,6 +590,7 @@ function finishTask() {
     timedOut: active.timedOut,
     hiddenSec: Math.min(elapsedSec, Math.round(active.hiddenSec)),
     attempts: d.attempts[n],
+    clientBuild: active.clientBuild,
   };
   delete d.answers[`seq${n}`];
   delete d.answers[`outcome${n}`];
@@ -602,6 +621,26 @@ $("#reload").addEventListener("click", () => {
   active = null;
   startTask(n);
 });
+$("#retry-loading").addEventListener("click", () => $("#reload").click());
+function leaveTask() {
+  if (!active) return;
+  if (
+    active.start !== null &&
+    !confirm("返回后本次操作不会记为完成，可以重新开始这项任务。继续吗？")
+  )
+    return;
+  clearInterval(timer);
+  clearTimeout(loadingTimer);
+  active = null;
+  $("#app-frame").src = "about:blank";
+  $("#player").hidden = true;
+  $("#questionnaire").hidden = false;
+  $(".site-head").hidden = false;
+  render();
+  scrollTo(0, 0);
+}
+$("#leave-loading").addEventListener("click", leaveTask);
+$("#leave-task").addEventListener("click", leaveTask);
 document.addEventListener("visibilitychange", () => {
   if (!active || active.start === null) return;
   if (document.hidden) active.hiddenStart = performance.now();
@@ -646,6 +685,7 @@ async function submit() {
           answers: d.answers,
           tasks,
           context: {
+            clientBuild: C.clientBuild || "WEB24.1-BASE",
             language: navigator.language,
             viewport: [innerWidth, innerHeight],
             mode: "self-guided",

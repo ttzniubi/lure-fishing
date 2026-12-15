@@ -6,7 +6,7 @@ export default defineConfig({
   server: { host: "0.0.0.0" },
   build: {
     outDir: "docs",
-    target: "es2022",
+    target: "es2020",
     rollupOptions: {
       output: {
         manualChunks(id) {

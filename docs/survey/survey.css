@@ -445,6 +445,15 @@ iframe {
   padding: 30px;
   text-align: center;
   line-height: 1.8;
+  gap: 12px;
+  justify-items: center;
+}
+.loading p {
+  max-width: 34em;
+  margin: 0;
+}
+.loading #loading-status {
+  color: var(--ink);
 }
 #goal-details {
   padding: 10px 16px;

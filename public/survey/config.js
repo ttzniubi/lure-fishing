@@ -6,4 +6,5 @@ window.LURE_SURVEY_CONFIG = Object.freeze({
   publishableKey: "sb_publishable_7ZyFvkPkBw6ILvN4Xverow_oGoPUIKI",
   appVersion: "WEB24.1",
   questionnaireVersion: "Q01",
+  clientBuild: "WEB24.1-C01",
 });

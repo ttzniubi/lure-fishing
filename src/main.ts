@@ -1,0 +1,1274 @@
+import { APP_BASE, assetUrl } from "./paths";
+import "./style.css";
+import "leaflet/dist/leaflet.css";
+import {
+  SPECIES,
+  FOODS,
+  TRAITS,
+  MAPS,
+  GEAR,
+  speciesKeys,
+  foodKeys,
+  mapKeys,
+  gearKeys,
+  spriteKey,
+  type SpeciesKey,
+  type FoodKey,
+  type MapKey,
+  type GearKey,
+  type GearSlot,
+} from "./data";
+import {
+  initialState,
+  id,
+  lengthOf,
+  stageOf,
+  sizeGroup,
+  fishWidth,
+  petStats,
+  gearBonus,
+  feed,
+  buyFood,
+  unlockMap,
+  buyEquip,
+  addToTank,
+  settleCast,
+  startBattle,
+  claimBattle,
+  dailyReward,
+  localDay,
+  MISSIONS,
+  claimMission,
+  type State,
+  type Pet,
+  type CatchRecord,
+  type Battle,
+  type Spot,
+} from "./domain";
+import {
+  SaveStore,
+  SAVE_KEY,
+  optimizePhoto,
+  savePhoto,
+  getPhoto,
+  deletePhoto,
+  createBackup,
+  restoreBackup,
+  downloadJson,
+} from "./store";
+import { WaterEngine, type FishingStatus } from "./engine";
+import { playTone } from "./sound";
+import {
+  IS_STUDY,
+  STUDY_PHOTO,
+  STUDY_RECORD,
+  STUDY_VERSION,
+  taskState,
+} from "./study";
+const store = new SaveStore();
+const app = document.querySelector<HTMLDivElement>("#app")!;
+const modalRoot = document.querySelector<HTMLDivElement>("#modal-root")!;
+let engine: WaterEngine | undefined,
+  modalEngine: WaterEngine | undefined,
+  mapCleanup: (() => void) | undefined;
+let toastTimer: ReturnType<typeof setTimeout>,
+  modalUrls: string[] = [];
+let route = "",
+  mapTab: "world" | "spots" = "world",
+  gearFilter: "all" | GearSlot = "all",
+  journalFilter = "all",
+  catalogFilter = "all";
+let castId = "",
+  fishingStatus: FishingStatus | undefined,
+  lastCatch: { record: CatchRecord; reward: number } | null = null,
+  catchSettled = false;
+let selectedFood: FoodKey = "growth",
+  battleReady = false,
+  modalDirty = false;
+let studyPhotoBlob: Blob | undefined;
+const esc = (v: unknown) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
+const S = () => store.state!;
+const pet = () => S().pets.find((p) => p.id === S().selected)!;
+const fmt = (n: number) => n.toLocaleString("zh-CN");
+const date = (n: number) =>
+  new Date(n).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" });
+const icon = (key: string, cls = "") =>
+  `<img class="icon ${cls}" src="${APP_BASE}assets/${key}.png" alt="" width="24" height="24">`;
+const btn = (label: string, action: string, tone = "indigo", attrs = "") =>
+  `<button class="pixel-btn ${tone}" data-action="${action}" ${attrs}>${label}</button>`;
+const badge = (label: string, color = "mint") =>
+  `<span class="badge ${color}">${label}</span>`;
+function fishImage(
+  p: Pet | { species: SpeciesKey; trait?: keyof typeof TRAITS },
+  cls = "",
+) {
+  const trait = p.trait ?? "normal";
+  return `<img class="fish-art ${cls}" src="${APP_BASE}assets/${spriteKey(p.species, trait)}.png" alt="${esc(SPECIES[p.species].name)}${trait !== "normal" ? " · " + TRAITS[trait].name : ""}" width="128" height="80" ${trait !== "normal" && spriteKey(p.species, trait) === p.species ? `style="filter:drop-shadow(0 0 7px ${TRAITS[trait].color})"` : ""}>`;
+}
+const biome = (k: MapKey, cls = "") =>
+  `<div class="biome ${cls}" style="--bx:${(MAPS[k].index % 3) * 50}%;--by:${Math.floor(MAPS[k].index / 3) * 100}%" aria-hidden="true"></div>`;
+const sectionHead = (over: string, title: string, action = "") =>
+  `<div class="section-heading"><div><span class="eyebrow">${over}</span><h2>${title}</h2></div>${action}</div>`;
+const empty = (title: string, desc: string, action = "") =>
+  `<div class="empty">${icon("fish")}<h3>${title}</h3><p>${desc}</p>${action}</div>`;
+function toast(message: string) {
+  const t = document.querySelector("#toast")!;
+  t.textContent = message;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 3400);
+}
+function go(next: string) {
+  if (location.hash === `#/${next}`) render();
+  else location.hash = `/${next}`;
+}
+function dispose() {
+  engine?.destroy();
+  engine = undefined;
+  mapCleanup?.();
+  mapCleanup = undefined;
+}
+function closeModal() {
+  modalEngine?.destroy();
+  modalEngine = undefined;
+  modalUrls.forEach((u) => URL.revokeObjectURL(u));
+  modalUrls = [];
+  const d = modalRoot.querySelector("dialog");
+  if (d) {
+    d.close();
+    d.remove();
+  }
+}
+function modal(title: string, body: string, cls = "") {
+  closeModal();
+  modalRoot.innerHTML = `<dialog class="modal ${cls}" aria-label="${esc(title)}"><div class="modal-header"><div><span class="eyebrow">LURE / FIELD NOTES</span><h2>${title}</h2></div><button class="icon-btn" data-action="close-modal" aria-label="关闭">×</button></div><div class="modal-body">${body}</div></dialog>`;
+  const d = modalRoot.querySelector("dialog")!;
+  d.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    userCloseModal();
+  });
+  d.addEventListener("click", (e) => {
+    if (e.target === d) {
+      const r = d.getBoundingClientRect();
+      if (
+        (e as MouseEvent).clientX < r.left ||
+        (e as MouseEvent).clientX > r.right ||
+        (e as MouseEvent).clientY < r.top ||
+        (e as MouseEvent).clientY > r.bottom
+      )
+        userCloseModal();
+    }
+  });
+  d.showModal();
+}
+function userCloseModal() {
+  if (modalDirty || (!engine && ["home", "tank"].includes(route))) {
+    modalDirty = false;
+    render();
+  } else closeModal();
+}
+function mutate<T>(fn: (s: State) => T, rerender = true) {
+  const result = store.update(fn);
+  if (rerender) render();
+  return result;
+}
+function render() {
+  modalDirty = false;
+  dispose();
+  closeModal();
+  if (
+    IS_STUDY &&
+    (!location.hash || location.hash === "#/study" || !store.state)
+  ) {
+    renderStudyLauncher();
+    return;
+  }
+  if (!store.state) {
+    renderOnboarding();
+    return;
+  }
+  document.documentElement.classList.toggle(
+    "reduced-motion",
+    S().settings.reducedMotion,
+  );
+  const wanted = location.hash.replace("#/", "");
+  route = [
+    "home",
+    "tank",
+    "fishing",
+    "maps",
+    "journal",
+    "gear",
+    "profile",
+    "catalog",
+  ].includes(wanted)
+    ? wanted
+    : "home";
+  const s = S();
+  const nav = [
+    ["home", "home", "发现"],
+    ["maps", "map", "水域地图"],
+    ["fishing", "anchor", "像素钓场"],
+    ["tank", "fish", "赛博鱼缸"],
+    ["journal", "camera", "鱼获手记"],
+    ["gear", "book", "装备墙"],
+    ["catalog", "image", "鱼种图鉴"],
+    ["profile", "user", "我的"],
+  ];
+  app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a href="#/home" class="wordmark"><span class="brand-pixels">▪<br>▪▪</span><span>LURE<span class="wordmark-small">FISHING CLUB</span></span></a><div class="sidebar-caption">在水边，收集一点快乐。</div><nav aria-label="主导航">${nav.map(([key, ico, label]) => `<a href="#/${key}" class="nav-link ${route === key ? "active" : ""}" ${route === key ? 'aria-current="page"' : ""}>${icon(ico)}<span>${label}</span>${route === key ? "<i></i>" : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><span class="online-dot"></span> 单机水域 · 自动保存<span class="version">WEB24.1 / BROWSER TRIAL</span></div></aside><div class="main-column"><header class="topbar"><a class="mobile-wordmark" href="#/home">LURE<span>FISHING</span></a><div class="breadcrumb">我的水边生活 <span>/</span> ${nav.find((n) => n[0] === route)?.[2]}</div><div class="topbar-tools">${IS_STUDY ? `<a class="study-return" href="#/study">任务台</a>` : ""}<span class="coin-count"><i class="coin"></i><strong id="coins">${fmt(s.coins)}</strong><small>金币</small></span><button class="avatar" data-action="go-profile" aria-label="我的角色">${icon("user")}</button></div></header><main id="main" tabindex="-1">${{ home: homePage, tank: tankPage, fishing: fishingPage, maps: mapsPage, journal: journalPage, gear: gearPage, profile: profilePage, catalog: catalogPage }[route]!()}</main><footer class="page-footer">LURE FISHING <span>·</span> 让每一尾鱼，都有自己的故事。</footer></div></div><nav class="mobile-nav" aria-label="手机导航">${[
+    ["home", "home", "发现"],
+    ["maps", "map", "地图"],
+    ["journal", "camera", "记录"],
+    ["tank", "fish", "鱼缸"],
+    ["profile", "user", "我的"],
+  ]
+    .map(
+      ([k, i, t]) =>
+        `<a href="#/${k}" class="${route === k ? "active" : ""}" ${route === k ? 'aria-current="page"' : ""}>${icon(i)}<span>${t}</span></a>`,
+    )
+    .join("")}</nav>`;
+  if (route === "home" || route === "tank") mountTank();
+  if (route === "fishing") mountFishing();
+  if (route === "maps" && mapTab === "spots") void mountSpots();
+  if (route === "journal") void loadThumbnails();
+}
+function renderOnboarding() {
+  app.innerHTML = `<main class="welcome"><div class="welcome-landscape"><img src="${APP_BASE}assets/fishing-scene.png" alt="像素风落日湖畔"><div class="welcome-copy"><span class="eyebrow">ONE CAST. A NEW STORY.</span><h1>把水边的日常，<br>养成一片星海。</h1><p>路亚 · 鱼获手记 · 像素水域</p></div></div><div class="welcome-panel"><a class="wordmark" href="#/home">LURE <span class="wordmark-small">FISHING CLUB</span></a><span class="eyebrow">BROWSER TRIAL / WEB24.1</span><h2>欢迎来到你的水域</h2><p>从一尾幼鱼开始。钓鱼、喂养、探索，长出属于你的水下故事。</p>${store.error ? `<div class="notice coral">${esc(store.error)}${btn("导出原始存档", "export-raw")}${btn("导入备份恢复", "import-save")}</div>` : ""}<button type="button" class="pixel-btn coral wide" data-action="quick-start">免登录，直接试玩</button><p class="fineprint">或自定义本机角色：</p><form id="onboard-form"><label>给自己取个名字<input name="name" placeholder="例如：苇岸旅人" maxlength="16" required autocomplete="nickname"></label><fieldset><legend>选择你的第一尾伙伴</legend><div class="starter-grid">${speciesKeys.map((k, i) => `<label class="starter-option"><input type="radio" name="starter" value="${k}" ${i === 0 ? "checked" : ""}>${fishImage({ species: k })}<span>${SPECIES[k].name}</span><small>${(SPECIES[k].base * 0.55).toFixed(1)} cm · 幼鱼</small></label>`).join("")}</div></fieldset><button class="pixel-btn gold wide" type="submit">开启我的水边生活 </button></form><p class="fineprint">无需 Figma · 无需注册 · 本机角色<br>进度保存在当前浏览器，换设备前可在「我的」导出备份。</p></div></main><input id="import-file" type="file" accept="application/json,.json" hidden>`;
+}
+function heading(eyebrow: string, title: string, desc: string, actions = "") {
+  return `<div class="page-heading"><div><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p>${desc}</p></div>${actions ? `<div class="heading-actions">${actions}</div>` : ""}</div>`;
+}
+function renderStudyLauncher() {
+  const participant = sessionStorage.getItem("study-participant") || "P01";
+  app.innerHTML = `<main class="study-launcher"><span class="eyebrow">LURE FISHING / ${STUDY_VERSION}</span><h1>主持人任务台</h1><p>每项独立复位。先载入起点，再把手机交给参与者；不要展示本页的成功条件。</p><div class="notice sky">这是基于 V2.4 设计的网页评估版，与 Figma 原型的界面和实现不同。请在记录表填写 ${STUDY_VERSION}，同一轮所有人使用本入口。</div><label>参与者编号<input id="study-participant" value="${esc(participant)}" maxlength="12" autocomplete="off" placeholder="P01"></label><div class="study-task-grid">${[
+    ["记录鱼获", "从模拟相机开始；记录大口黑鲈 38.5 cm、1.20 kg。180 秒。"],
+    ["放入鱼缸", "从已保存的鱼获档案开始，放入赛博鱼缸。60 秒。"],
+    [
+      "回看原始记录",
+      "从养成鱼缸开始，找回原始照片与 38.5 cm、1.20 kg。90 秒。",
+    ],
+    ["失败后重试", "从已填表单与模拟保存失败提示开始，保留内容并重试。90 秒。"],
+  ]
+    .map(
+      ([title, desc], i) =>
+        `<article class="study-task"><h2>T0${i + 1} · ${title}</h2><p>${desc}</p>${btn("载入任务起点", "study-start", ["coral", "mint", "indigo", "gold"][i], `data-key="${i + 1}"`)}</article>`,
+    )
+    .join(
+      "",
+    )}</div><p class="fineprint">这里只重置本机评估进度，不影响普通试玩存档。没有上传问卷或操作数据；计时与观察由主持人按 Word 问卷记录。</p><a class="text-link" href="${APP_BASE}">打开普通试玩</a></main>`;
+}
+async function useStudyPhoto() {
+  const response = await fetch(assetUrl("assets/study-catch.png"));
+  if (!response.ok) throw Error("示例照片加载失败，请重新载入任务");
+  studyPhotoBlob = await response.blob();
+  const input = modalRoot.querySelector<HTMLInputElement>("#photo-input");
+  const preview = modalRoot.querySelector<HTMLImageElement>("#photo-preview");
+  if (!input || !preview) throw Error("拍照表单已关闭，请重新载入任务");
+  input.required = false;
+  preview.src = assetUrl("assets/study-catch.png");
+  preview.hidden = false;
+  const caption = input.parentElement?.querySelector("span");
+  if (caption) caption.textContent = "已使用测试示例照片，也可以重新拍摄";
+}
+async function startStudyTask(task: number) {
+  if (![1, 2, 3, 4].includes(task)) throw Error("任务不存在");
+  const control = app.querySelector<HTMLInputElement>("#study-participant");
+  const participant = control?.value.trim() || "P01";
+  sessionStorage.setItem("study-participant", participant);
+  const buttons = app.querySelectorAll<HTMLButtonElement>(
+    '[data-action="study-start"]',
+  );
+  buttons.forEach((b) => (b.disabled = true));
+  try {
+    const response = await fetch(assetUrl("assets/study-catch.png"));
+    if (!response.ok) throw Error("示例照片加载失败，请重试");
+    await savePhoto(STUDY_PHOTO, await response.blob());
+    store.replace(taskState(task, participant));
+    studyPhotoBlob = undefined;
+    journalFilter = "all";
+    history.replaceState(null, "", task === 3 ? "#/tank" : "#/journal");
+    render();
+    if (task === 1) {
+      modal(
+        "记录今天的鱼获",
+        `<div class="study-camera"><img src="${APP_BASE}assets/study-catch.png" alt="待拍摄的大口黑鲈"><span class="badge gold">模拟相机</span></div><p>测试使用这尾示例鱼获，无需开启系统相机。</p>${btn("拍摄这尾鱼", "study-capture", "coral")}`,
+      );
+    } else if (task === 2) {
+      await recordDetail(STUDY_RECORD);
+    } else if (task === 4) {
+      recordForm();
+      await useStudyPhoto();
+      const form = modalRoot.querySelector<HTMLFormElement>("#record-form")!;
+      form.querySelector<HTMLInputElement>('[name="length"]')!.value = "38.5";
+      form.querySelector<HTMLInputElement>('[name="weight"]')!.value = "1.20";
+      form.querySelector<HTMLTextAreaElement>('[name="note"]')!.value =
+        "湖岸路亚 · 测试示例鱼获";
+      form.insertAdjacentHTML(
+        "afterbegin",
+        `<div class="notice coral study-error" role="alert"><strong>保存失败，内容已保留</strong><p>本次未保存成功，请重试。</p>${btn("重试保存", "study-retry", "coral", 'type="button"')}</div>`,
+      );
+    }
+    const dialog = modalRoot.querySelector<HTMLDialogElement>("dialog");
+    dialog?.insertAdjacentHTML(
+      "beforeend",
+      '<a class="study-return" href="#/study">返回主持台</a>',
+    );
+    window.scrollTo(0, 0);
+  } catch (error) {
+    buttons.forEach((b) => (b.disabled = false));
+    throw error;
+  }
+}
+function statsRow() {
+  const s = S();
+  return `<div class="stats-row"><div class="stat mint"><span>我的伙伴</span><strong>${s.pets.length}<small> 尾</small></strong><span>独立成长，各有不同</span></div><div class="stat gold"><span>已探索水域</span><strong>${String(s.maps.length).padStart(2, "0")}<small> / 06</small></strong><span>下一段故事，在水下</span></div><div class="stat violet"><span>觉醒变异</span><strong>${s.pets.filter((p) => p.trait !== "normal").length}<small> 尾</small></strong><span>鱼食，决定进化路线</span></div><div class="stat coral"><span>竞技胜场</span><strong>${s.stats.wins}<small> 场</small></strong><span>与水域守卫切磋</span></div></div>`;
+}
+function theatre(extra = "") {
+  const s = S();
+  return `<div class="theatre ${extra}"><div id="game-canvas" class="game-canvas" role="img" aria-label="${MAPS[s.activeMap].name}中的像素鱼群"></div><div class="theatre-top"><span class="habitat-label"><i class="online-dot"></i>${MAPS[s.activeMap].name}<small>${MAPS[s.activeMap].en}</small></span>${btn("⛶ 全屏观赏", "fullscreen", "glass")}</div><div class="theatre-bottom"><span>${s.pets.length} 尾伙伴 <i>·</i> 点一下鱼，看看它的故事</span><span class="live-pill">PIXEL LIFE</span></div><button class="fullscreen-exit pixel-btn gold" data-action="exit-fullscreen">退出全屏 ×</button></div>`;
+}
+function homePage() {
+  const s = S(),
+    p = pet();
+  return `${heading("A LITTLE ESCAPE BY THE WATER", `${esc(s.profile.name)}，<br class="mobile-break">今天也去水边吧。`, "一竿、一尾、一片属于你的像素水域。", btn(`${icon("camera")} 拍照记鱼获`, "record-photo", "coral"))}<div class="home-main"><section class="home-water">${sectionHead("YOUR LITTLE OCEAN", "把这一尾，养成你的传说。", `<a href="#/tank" class="text-link">进入鱼缸</a>`)}${theatre()}<div class="water-caption"><div>${badge(TRAITS[p.trait].name)} <strong>${esc(p.name)}</strong><span>${lengthOf(p)} cm · ${stageOf(p)}</span></div>${btn("喂它一点好吃的", "food-bag", "mint")}</div></section><aside class="home-aside"><article class="expedition"><img src="${APP_BASE}assets/fishing-scene.png" alt="落日像素钓场"><div><span class="eyebrow">SUNSET CASTING</span><h2>下一竿，<br>会有什么惊喜？</h2><p>真实操控抛投与收线，钓到的鱼可以带回水域。</p>${btn("去像素钓场", "go-fishing", "gold")}</div></article><div class="daily-card">${icon("sun")}<div><h3>今日水边补给</h3><p>40 金币 + 成长颗粒 ×2</p></div>${btn(s.stats.daily === localDay() ? "已领取" : "领取", "daily", "mint", s.stats.daily === localDay() ? "disabled" : "")}</div></aside></div>${statsRow()}<div class="dashboard-bottom"><section>${sectionHead("PACK LIGHT. PLAY MORE.", "带上装备，出发。", `<a href="#/gear" class="text-link">装备墙</a>`)}<div class="quick-grid">${[
+    ["map", "水域探索", "六种景色，六种共鸣。", "go-maps", "sky"],
+    ["trophy", "水域竞技", "搭配鱼食，自动开战。", "battle-lobby", "coral"],
+    ["book", "路亚图鉴", "认识你的水下伙伴。", "go-catalog", "violet"],
+  ]
+    .map(
+      ([i, t, d, a, c]) =>
+        `<button class="quick-card ${c}" data-action="${a}">${icon(i)}<div><h3>${t}</h3><p>${d}</p></div><span>↗</span></button>`,
+    )
+    .join(
+      "",
+    )}</div></section><section>${sectionHead("FIELD NOTES", "最近的鱼获", `<a class="text-link" href="#/journal">全部</a>`)}${s.records.length ? recordRow(s.records[0]) : `<div class="first-record">${icon("camera")}<p>第一尾值得纪念的鱼，<br>等你来记录。</p>${btn("记一笔", "record-photo", "indigo")}</div>`}</section></div>`;
+}
+function petCard(p: Pet) {
+  return `<button class="pet-card ${p.id === S().selected ? "selected" : ""}" data-action="select-pet" data-id="${p.id}" aria-pressed="${p.id === S().selected}"><div class="pet-image" style="--accent:${TRAITS[p.trait].color};--fish-size:${fishWidth(lengthOf(p)) * 0.8}px">${fishImage(p)}</div><div class="pet-card-copy"><strong>${esc(p.name)}</strong><span>${lengthOf(p)} <small>cm</small></span></div><div class="pet-meta">${badge(TRAITS[p.trait].name, p.trait === "normal" ? "muted" : "violet")}<small>${stageOf(p)}</small></div><div class="progress"><i style="width:${p.growth / 2}%"></i></div></button>`;
+}
+function petDetails(p: Pet) {
+  const st = petStats(S(), p),
+    routeInfo =
+      p.route === "normal"
+        ? "还没选定培养路线"
+        : `${TRAITS[p.route].name}研究 ${p.points}/3`;
+  return `<section class="pet-details"><div class="pet-details-head"><div><span class="eyebrow">YOUR COMPANION</span><h2>${esc(p.name)}</h2><p>${SPECIES[p.species].name} · ${sizeGroup(p)} · ${p.source}</p></div><button class="icon-btn" data-action="rename-pet" aria-label="修改伙伴名字">✎</button></div><div class="pet-measure"><strong>${lengthOf(p)}<small> cm</small></strong>${badge(stageOf(p), "gold")}${badge(TRAITS[p.trait].name, "violet")}</div><div class="growth-label"><span>成长 ${p.growth} / 200</span><span>${p.growth < 100 ? "100 解锁竞技" : "已可参加竞技"}</span></div><div class="progress large"><i style="width:${p.growth / 2}%"></i></div><div class="mini-stats"><div><strong>${st.attack}</strong><span>攻击</span></div><div><strong>${st.defense}</strong><span>防御</span></div><div><strong>${st.speed}</strong><span>速度</span></div><div><strong>${st.hp}</strong><span>体力</span></div></div><div class="route-info"><span class="route-dots">${[1, 2, 3].map((i) => `<i class="${p.points >= i ? "filled" : ""}" style="--accent:${TRAITS[p.route].color}"></i>`).join("")}</span><div><strong>${routeInfo}</strong><p>同路线 3 点觉醒；换路线会从 1 点开始。</p></div></div><div class="button-row">${btn(`${icon("fish")} 喂养伙伴`, "food-bag", "mint")}${btn("变异研究", "mutations", "indigo")}</div>${p.sourceRecordId && S().records.some((r) => r.id === p.sourceRecordId) ? btn("查看原始鱼获记录", "record-detail", "gold", `data-id="${p.sourceRecordId}"`) : ""}${btn("与水域守卫切磋", "battle-lobby", "coral")}<p class="fineprint">${TRAITS[p.trait].desc} 原始记录尺寸不会被养成改写。</p></section>`;
+}
+function tankPage() {
+  return `${heading("A WORLD THAT GROWS WITH YOU", "我的赛博鱼缸", "从实拍鱼获到像素伙伴，每一尾都有自己的大小与成长。", btn("切换水域", "go-maps", "indigo"))}<div class="tank-layout"><div>${theatre("large-theatre")}<div class="tank-actions">${btn("鱼食背包", "food-bag", "mint")}${btn("拍鱼入缸", "record-photo", "coral")}${btn("前往钓场", "go-fishing", "gold")}</div></div>${petDetails(pet())}</div>${sectionHead("MEET YOUR CREW", `我的鱼群 <small>${S().pets.length} 尾</small>`, btn("鱼获入缸", "go-journal", "indigo"))}<div class="pet-grid">${S().pets.map(petCard).join("")}</div>`;
+}
+function mountTank() {
+  const host = document.querySelector<HTMLElement>("#game-canvas");
+  if (!host) return;
+  engine = new WaterEngine(host, {
+    mode: "tank",
+    state: S,
+    onFish: (id) => {
+      mutate((s) => (s.selected = id));
+      if (route === "home") go("tank");
+    },
+  });
+}
+function foodBag() {
+  const p = pet(),
+    bonus = gearBonus(S()).growth + (S().activeMap === "reed" ? 2 : 0);
+  modal(
+    "鱼食背包",
+    `<div class="feeding-pet">${fishImage(p)}<div><h3>${esc(p.name)}</h3><p>${lengthOf(p)} cm · ${TRAITS[p.trait].name}</p><span>水域与装备额外成长 +${bonus}</span></div></div><div class="food-grid">${foodKeys
+      .map((k) => {
+        const f = FOODS[k];
+        return `<article class="food-card ${selectedFood === k ? "selected" : ""}"><button class="food-select" data-action="select-food" data-key="${k}" aria-pressed="${selectedFood === k}"><img src="${APP_BASE}assets/${k}.png" alt="" width="64" height="64"><strong>${f.name}</strong><span>成长 +${f.growth} · 持有 ${S().food[k]}</span></button><p>${f.desc}</p><div class="button-row">${btn("喂一份", "feed", "mint", `data-key="${k}" ${S().food[k] === 0 ? "disabled" : ""}`)}${btn(`<i class="coin"></i>${f.price} 补充`, "buy-food", "indigo", `data-key="${k}"`)}</div></article>`;
+      })
+      .join(
+        "",
+      )}</div><p class="fineprint">基础口粮保留路线；虹晶为已有路线加 2 点。成长上限 200，仍可培养新的变异路线。</p>`,
+    "wide-modal",
+  );
+}
+function mutations() {
+  const p = pet();
+  modal(
+    "变异研究室",
+    `<div class="notice violet">当前伙伴：${esc(p.name)} · ${TRAITS[p.trait].name}<br>同一路线达到 3 点后觉醒。再次培养可切换变异。</div><div class="mutation-grid">${Object.entries(
+      TRAITS,
+    )
+      .filter(([k]) => k !== "normal")
+      .map(
+        ([k, t]) =>
+          `<article class="mutation-card" style="--accent:${t.color}">${fishImage({ species: p.species, trait: k as keyof typeof TRAITS })}<h3>${t.name}</h3><p>${t.desc}</p><span>${p.trait === k ? "已觉醒" : p.route === k ? `研究中 ${p.points}/3` : "待研究"}</span></article>`,
+      )
+      .join("")}</div>${btn("选择鱼食，开始培养", "food-bag", "mint")}`,
+    "wide-modal",
+  );
+}
+function mapsPage() {
+  return `${heading("FIND YOUR NEXT HORIZON", "水域地图", "六张像素水域，与你的鱼食、变异和装备产生共鸣。")}<div class="tabs" role="tablist" aria-label="地图类型"><button data-action="map-tab" data-key="world" role="tab" aria-selected="${mapTab === "world"}">像素水域</button><button data-action="map-tab" data-key="spots" role="tab" aria-selected="${mapTab === "spots"}">我的真实钓点</button></div>${
+    mapTab === "world"
+      ? `<div class="world-map"><svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path d="M160 280 L460 304 L790 248 L850 92 L570 96 L230 120 L160 280 M230 120 L460 304 L570 96" fill="none" stroke="#6b8791" stroke-width="2" stroke-dasharray="5 7"/></svg><div class="world-copy"><span class="eyebrow">THE SUBMERGED ATLAS</span><h2>水下，总有下一段旅程。</h2></div>${mapKeys.map((k) => `<button class="world-node ${S().maps.includes(k) ? "unlocked" : "locked"} ${S().activeMap === k ? "current" : ""}" style="left:${MAPS[k].x}%;top:${MAPS[k].y}%;--accent:${MAPS[k].color}" data-action="map-detail" data-key="${k}" aria-label="${MAPS[k].name}${S().maps.includes(k) ? "已解锁" : "未解锁"}">${biome(k)}<span>${S().maps.includes(k) ? "◆" : "◇"}</span><strong>${MAPS[k].name}</strong></button>`).join("")}</div><div class="map-grid">${mapKeys.map((k) => mapCard(k)).join("")}</div>`
+      : `<div class="notice sky"><div><strong>属于你的私藏钓点</strong><p>点击地图标记位置，或手动输入坐标。钓点与备注保存在本机。</p></div><div class="button-row">${btn("定位到我", "locate", "mint")}${btn("+ 手动添加", "add-spot", "indigo")}</div></div><div id="spot-map" class="spot-map" aria-label="真实钓点地图"></div><p class="fineprint">底图需要联网。地图标注不代表可以垂钓，请查看当地水域规定。</p><div class="spot-list">${
+          S()
+            .spots.map(
+              (p) =>
+                `<article class="spot-card">${icon("pin")}<div><h3>${esc(p.name)}</h3><p>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</p><p>${esc(p.note)}</p></div><div>${btn("查看", "focus-spot", "indigo", `data-id="${p.id}"`)}${btn("编辑", "edit-spot", "indigo", `data-id="${p.id}"`)}</div></article>`,
+            )
+            .join("") ||
+          empty("还没有收藏钓点", "点一下地图，把下一次出发的位置记下来。")
+        }</div>`
+  }`;
+}
+function mapCard(k: MapKey) {
+  const m = MAPS[k],
+    unlocked = S().maps.includes(k);
+  return `<article class="map-card" style="--accent:${m.color}"><button class="map-preview" data-action="map-detail" data-key="${k}">${biome(k)}${badge(S().activeMap === k ? "当前水域" : unlocked ? "已解锁" : `${m.price} 金币解锁`, S().activeMap === k ? "mint" : "muted")}<span class="map-number">0${m.index + 1}</span></button><div class="map-copy"><span class="eyebrow">${m.en}</span><h3>${m.name}</h3><p>${m.desc}</p><div class="map-bonus">✦ ${m.bonus}</div>${btn(S().activeMap === k ? "正在探索" : unlocked ? "进入水域" : `解锁水域 · ${m.price}`, "use-map", unlocked ? "indigo" : "gold", `data-key="${k}" ${S().activeMap === k ? "disabled" : ""}`)}</div></article>`;
+}
+function mapDetail(k: MapKey) {
+  const m = MAPS[k];
+  modal(
+    m.name,
+    `<div class="map-detail-art">${biome(k)}</div><p>${m.desc}</p><div class="notice sky">水域共鸣：${m.bonus}</div><h3>这里可能遇见</h3><div class="map-fishes">${m.species.map((species) => `<div>${fishImage({ species })}<span>${SPECIES[species].name}</span></div>`).join("")}</div>${btn(S().maps.includes(k) ? "进入这片水域" : `解锁水域 · ${m.price} 金币`, "use-map", "gold", `data-key="${k}"`)}<p class="fineprint">切换水域会同时改变鱼缸背景、钓场鱼种池与竞技共鸣。</p>`,
+  );
+}
+let leafletMap: import("leaflet").Map | undefined;
+async function mountSpots() {
+  const host = document.querySelector<HTMLElement>("#spot-map");
+  const L = await import("leaflet");
+  if (!host?.isConnected || route !== "maps" || mapTab !== "spots") return;
+  const last = S().spots[0];
+  const map = L.map(host, { zoomControl: true }).setView(
+    last ? [last.lat, last.lng] : [30.248, 120.154],
+    12,
+  );
+  leafletMap = map;
+  let errors = 0;
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  })
+    .on("tileerror", () => {
+      if (++errors === 3) toast("底图暂时无法加载，已存钓点和手动添加仍可使用");
+    })
+    .addTo(map);
+  for (const p of S().spots) {
+    const marker = L.marker([p.lat, p.lng], {
+      icon: L.divIcon({
+        className: "map-marker",
+        html: "◆",
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      }),
+    }).addTo(map);
+    const popup = document.createElement("div");
+    popup.textContent = p.name;
+    marker.bindPopup(popup);
+  }
+  map.on("click", (e) => spotForm({ lat: e.latlng.lat, lng: e.latlng.lng }));
+  const sizeTimer = setTimeout(() => map.invalidateSize(), 100);
+  mapCleanup = () => {
+    clearTimeout(sizeTimer);
+    map.remove();
+    leafletMap = undefined;
+  };
+}
+function spotForm(p: Partial<Spot> = {}) {
+  modal(
+    p.id ? "编辑钓点" : "收藏一个钓点",
+    `<form id="spot-form" data-id="${p.id ?? ""}"><label>钓点名称<input name="name" maxlength="40" required value="${esc(p.name ?? "")}" placeholder="例如：桥下的芦苇湾"></label><div class="form-row"><label>纬度<input name="lat" type="number" step="any" min="-90" max="90" required value="${p.lat ?? ""}"></label><label>经度<input name="lng" type="number" step="any" min="-180" max="180" required value="${p.lng ?? ""}"></label></div><label>水深、结构与备注<textarea name="note" maxlength="200" rows="3">${esc(p.note ?? "")}</textarea></label><div class="button-row"><button class="pixel-btn mint" type="submit">保存钓点</button>${p.id ? btn("删除钓点", "delete-spot", "coral", `data-id="${p.id}"`) : btn("取消", "close-modal")}</div></form>`,
+  );
+}
+function fishingPage() {
+  const s = S(),
+    b = gearBonus(s);
+  castId = id();
+  lastCatch = null;
+  catchSettled = false;
+  fishingStatus = undefined;
+  return `${heading("CAST A LINE. CATCH A MOMENT.", "像素钓场", `${MAPS[s.activeMap].name} · 抛投、等口、扬竿，在绿区稳稳收线。`, btn("换个水域", "go-maps", "indigo"))}<div class="fishing-layout"><section><div class="fishing-theatre"><div id="game-canvas" class="game-canvas" role="img" aria-label="可操控的像素钓鱼游戏"></div><span class="game-engine-badge">PHASER ENGINE / LIVE</span></div><div class="fishing-controls" aria-live="polite"><div><h2 id="fishing-title">水面安静，准备抛投</h2><p id="fishing-hint">按住抛投，再松开。或按空格快速抛投。</p></div><div class="reel-score"><span id="hit-count">◆ 0 / 3</span><span id="miss-count">张力 0 / 3</span></div><button id="fishing-action" class="pixel-btn gold wide" data-action="fish-action">按住抛投 · 松开出竿</button><div id="catch-result"></div></div></section><aside class="game-guide"><span class="eyebrow">FIELD GUIDE / 01</span><h2>把握每一次咬口。</h2><ol><li><span>01</span><div><strong>抛投入水</strong><p>按住按钮蓄力，松开将拟饵送入水中。</p></div></li><li><span>02</span><div><strong>及时扬竿</strong><p>出现咬口提示后，在 2.2 秒内扬竿。</p></div></li><li><span>03</span><div><strong>绿区收线</strong><p>金色游标进入薄荷绿区时点击，成功 3 次即可钓获。</p></div></li></ol><div class="guide-gear"><h3>本次装备加成</h3><p>绿区宽度 +${Math.round(b.control * 100)}%</p><p>奖励金币 +${b.coins}</p><a href="#/gear" class="text-link">调整路亚搭配</a></div><div class="possible-fish"><h3>可能遇见</h3>${MAPS[s.activeMap].species.map((k) => `<div>${fishImage({ species: k })}<span>${SPECIES[k].name}</span></div>`).join("")}</div><p class="fineprint">失误 3 次或长时间未操作，鱼会脱钩。每次鱼获只结算一次。</p></aside></div>`;
+}
+function mountFishing() {
+  engine = new WaterEngine(
+    document.querySelector<HTMLElement>("#game-canvas")!,
+    {
+      mode: "fishing",
+      state: S,
+      onStatus: (status) => {
+        fishingStatus = status;
+        updateFishingUI(status);
+      },
+      onHit: () => playTone(S().settings.sound, "hit"),
+      onCatch: (success, species, length) => {
+        if (catchSettled) return;
+        catchSettled = true;
+        try {
+          lastCatch = mutate(
+            (s) => settleCast(s, castId, success, species, length),
+            false,
+          );
+          updateCoins();
+          if (success) playTone(S().settings.sound, "catch");
+          showCatch();
+        } catch (e) {
+          toast((e as Error).message);
+        }
+      },
+    },
+  );
+  const action = document.querySelector<HTMLButtonElement>("#fishing-action")!;
+  let held = false;
+  action.addEventListener("pointerdown", (e) => {
+    if (fishingStatus?.phase !== "ready") return;
+    e.preventDefault();
+    held = true;
+    action.setPointerCapture(e.pointerId);
+    engine?.scene?.input.emit("pointerdown");
+  });
+  action.addEventListener("pointerup", (e) => {
+    if (!held) return;
+    held = false;
+    e.preventDefault();
+    engine?.scene?.input.emit("pointerup");
+  });
+  action.addEventListener("pointercancel", () => {
+    if (held) {
+      held = false;
+      engine?.scene?.input.emit("pointerup");
+    }
+  });
+}
+function updateFishingUI(s: FishingStatus) {
+  const title = document.querySelector("#fishing-title"),
+    hint = document.querySelector("#fishing-hint"),
+    action = document.querySelector<HTMLButtonElement>("#fishing-action");
+  if (!title || !hint || !action) return;
+  title.textContent = s.title;
+  hint.textContent = s.hint;
+  document.querySelector("#hit-count")!.textContent = `◆ ${s.hits} / 3`;
+  document.querySelector("#miss-count")!.textContent = `张力 ${s.misses} / 3`;
+  action.textContent = {
+    ready:
+      s.charge > 0
+        ? `蓄力 ${Math.round(s.charge * 100)}% · 松开出竿`
+        : "按住抛投 · 松开出竿",
+    casting: "抛投中…",
+    waiting: "等待咬口…",
+    bite: "咬口！立即扬竿",
+    reeling: "绿区收线",
+    success: "再来一竿",
+    failed: "重新抛投",
+  }[s.phase];
+  action.disabled = ["casting", "waiting"].includes(s.phase);
+  action.classList.toggle("mint", s.phase === "reeling");
+  action.classList.toggle("coral", s.phase === "bite");
+  action.dataset.phase = s.phase;
+  action.dataset.marker = s.marker.toFixed(3);
+  action.dataset.zone = s.zone.toFixed(3);
+  action.dataset.zoneWidth = s.zoneWidth.toFixed(3);
+}
+function showCatch() {
+  const host = document.querySelector("#catch-result");
+  if (!host) return;
+  if (lastCatch) {
+    const r = lastCatch.record;
+    host.innerHTML = `<div class="catch-success">${fishImage({ species: r.species })}<div><span class="eyebrow">A GOOD CATCH</span><h3>${SPECIES[r.species].name}</h3><p>${r.length} cm · ${r.weight} kg</p><strong>+ ${lastCatch.reward} 金币</strong></div></div><div class="button-row">${btn("带回我的鱼缸", "add-fish", "mint", `data-id="${r.id}"`)}${btn("查看鱼获手记", "go-journal", "indigo")}</div>`;
+  } else
+    host.innerHTML = `<p class="fineprint">换个收线节奏，下一尾就在前方。</p>`;
+}
+function updateCoins() {
+  const c = document.querySelector("#coins");
+  if (c) c.textContent = fmt(S().coins);
+}
+function gearPage() {
+  const s = S(),
+    b = gearBonus(s);
+  return `${heading("YOUR TOOLS. YOUR STYLE.", "像素装备墙", "路亚竿、纺车轮、水滴轮与拟饵，和钓场、养成、竞技一起联动。")}<section class="loadout"><div><span class="eyebrow">CURRENT LOADOUT</span><h2>今天，用这套。</h2><p>装备后立即生效，无需重复购买。</p></div><div class="equipped-slots">${(
+    ["rod", "reel", "lure"] as GearSlot[]
+  )
+    .map((slot) => {
+      const k = s.equipped[slot],
+        g = GEAR[k];
+      return `<div><img src="${APP_BASE}assets/${g.icon}.png" alt="${g.name}" width="112" height="80"><small>${{ rod: "路亚竿", reel: "渔轮", lure: "拟饵" }[slot]}</small><strong>${g.name}</strong><span>${g.spec}</span></div>`;
+    })
+    .join(
+      "",
+    )}</div><div class="loadout-bonuses"><span>收线绿区 <strong>+${Math.round(b.control * 100)}%</strong></span><span>成长 <strong>+${b.growth}</strong></span><span>攻击 <strong>+${b.attack}</strong></span><span>防御 <strong>+${b.defense}</strong></span></div></section><div class="tabs" aria-label="装备类别">${(
+    [
+      ["all", "全部装备"],
+      ["rod", "路亚竿"],
+      ["reel", "纺车 / 水滴轮"],
+      ["lure", "拟饵"],
+    ] as const
+  )
+    .map(
+      ([k, t]) =>
+        `<button data-action="gear-tab" data-key="${k}" aria-pressed="${gearFilter === k}">${t}</button>`,
+    )
+    .join("")}</div><div class="gear-grid">${gearKeys
+    .filter((k) => gearFilter === "all" || GEAR[k].slot === gearFilter)
+    .map((k) => {
+      const g = GEAR[k],
+        equipped = Object.values(s.equipped).includes(k);
+      return `<article class="gear-card"><div class="gear-art ${g.slot}"><img src="${APP_BASE}assets/${g.icon}.png" alt="${g.name}" width="112" height="80">${badge(equipped ? "已装备" : s.gear.includes(k) ? "已拥有" : "商店", equipped ? "mint" : "muted")}</div><div class="gear-copy"><h3>${g.name}</h3><span>${g.spec}</span><p>${g.desc}</p>${btn(equipped ? "当前搭配" : s.gear.includes(k) ? "装备并共鸣" : `${g.price} 金币 · 购买装备`, "equip", s.gear.includes(k) ? "indigo" : "gold", `data-key="${k}" ${equipped ? "disabled" : ""}`)}</div></article>`;
+    })
+    .join("")}</div>`;
+}
+function recordRow(r: CatchRecord) {
+  return `<button class="record-row" data-action="record-detail" data-id="${r.id}"><div class="record-thumb">${r.photoId ? `<img data-photo="${r.photoId}" alt="${SPECIES[r.species].name}实拍照片">` : fishImage({ species: r.species })}</div><div><span>${r.source === "photo" ? "实拍记录" : "像素钓场"} <i>·</i> ${date(r.at)}</span><h3>${SPECIES[r.species].name}</h3><p>${r.length} cm · ${r.weight} kg</p></div><div class="record-arrow">${r.added ? badge("已入缸", "mint") : "↗"}</div></button>`;
+}
+function journalPage() {
+  const list = S().records.filter(
+    (r) => journalFilter === "all" || r.source === journalFilter,
+  );
+  return `${heading("EVERY CATCH HAS A STORY", "鱼获手记", "用相机留住真实鱼获，也把像素钓场的惊喜带回来。", btn(`${icon("camera")} 拍照记一笔`, "record-photo", "coral"))}<div class="journal-summary"><div><strong>${S().records.length}</strong><span>累计鱼获</span></div><div><strong>${S().records.filter((r) => r.source === "photo").length}</strong><span>实拍记录</span></div><div><strong>${new Set(S().records.map((r) => r.species)).size} / 6</strong><span>记录鱼种</span></div></div><div class="tabs" aria-label="鱼获来源">${[
+    ["all", "全部记录"],
+    ["photo", "实拍鱼获"],
+    ["game", "像素钓场"],
+  ]
+    .map(
+      ([k, t]) =>
+        `<button data-action="journal-tab" data-key="${k}" aria-pressed="${journalFilter === k}">${t}</button>`,
+    )
+    .join(
+      "",
+    )}</div>${list.length ? `<div class="record-grid">${list.map(recordRow).join("")}</div>` : empty("好故事，从第一尾开始。", "打开相机记下你的鱼获，或去像素钓场试试手气。", `${btn("拍照记录", "record-photo", "coral")}${btn("去钓场", "go-fishing", "gold")}`)}`;
+}
+async function loadThumbnails() {
+  for (const img of document.querySelectorAll<HTMLImageElement>(
+    "img[data-photo]",
+  )) {
+    try {
+      const blob = await getPhoto(img.dataset.photo!);
+      if (blob && img.isConnected) {
+        const url = URL.createObjectURL(blob);
+        img.src = url;
+        img.onload = () => URL.revokeObjectURL(url);
+      }
+    } catch {
+      img.alt = "照片暂时无法读取";
+    }
+  }
+}
+async function recordDetail(recordId: string) {
+  const r = S().records.find((r) => r.id === recordId);
+  if (!r) return;
+  modal(
+    `${SPECIES[r.species].name} · 鱼获档案`,
+    `<div class="record-detail-art">${r.photoId ? `<img id="detail-photo" alt="${SPECIES[r.species].name}实拍照片">` : fishImage({ species: r.species })}</div><div class="detail-measures"><div><strong>${r.length}<small> cm</small></strong><span>原始记录体长</span></div><div><strong>${r.weight.toFixed(2)}<small> kg</small></strong><span>原始记录重量</span></div></div><p>${new Date(r.at).toLocaleString("zh-CN")} · ${r.source === "photo" ? "相机 / 相册记录" : MAPS[r.map].name}</p>${r.spotId ? `<p>钓点：${esc(S().spots.find((p) => p.id === r.spotId)?.name ?? "已移除钓点")}</p>` : ""}<p class="record-note">${esc(r.note) || "今天，又多了一个水边的故事。"}</p><div class="button-row">${btn(r.added ? "已放入赛博鱼缸" : "放入赛博鱼缸", "add-fish", "mint", `data-id="${r.id}" ${r.added ? "disabled" : ""}`)}${btn("编辑手记", "edit-record", "indigo", `data-id="${r.id}"`)}</div>${btn("删除这条记录", "delete-record-confirm", "text-danger", `data-id="${r.id}"`)}<p class="fineprint">入缸后会创建一尾独立的像素鱼，养成不会改动实拍的原始尺寸。</p>`,
+  );
+  if (r.photoId) {
+    try {
+      const blob = await getPhoto(r.photoId);
+      const img = modalRoot.querySelector<HTMLImageElement>("#detail-photo");
+      if (blob && img) {
+        const url = URL.createObjectURL(blob);
+        modalUrls.push(url);
+        img.src = url;
+      }
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }
+}
+function recordForm(r?: CatchRecord) {
+  studyPhotoBlob = undefined;
+  modal(
+    r ? "编辑鱼获手记" : "拍一尾，留住这个瞬间",
+    `<form id="record-form" data-id="${r?.id ?? ""}">${!r ? `<label class="photo-upload">${icon("camera")}<strong>拍照 / 从相册选择</strong><span>相机照片仅保存在你的设备</span><input name="photo" id="photo-input" type="file" accept="image/*" capture="environment" required><img id="photo-preview" alt="待记录的鱼获照片" hidden></label>` : ""}<label>路亚鱼种<select name="species" required ${r?.added ? "disabled" : ""}>${speciesKeys.map((k) => `<option value="${k}" ${r?.species === k ? "selected" : ""}>${SPECIES[k].name}</option>`).join("")}</select></label><div class="form-row"><label>体长 / cm<input name="length" type="number" step="0.1" min="1" max="300" required value="${r?.length ?? ""}" ${r?.added ? "disabled" : ""} placeholder="38.5"></label><label>重量 / kg<input name="weight" type="number" step="0.01" min="0" max="500" required value="${r?.weight ?? ""}" placeholder="1.20"></label></div><label>记录日期<input name="at" type="datetime-local" value="${toLocalInput(r?.at ?? Date.now())}" required></label><label>关联钓点<select name="spot"><option value="">不关联钓点</option>${S()
+      .spots.map(
+        (p) =>
+          `<option value="${p.id}" ${r?.spotId === p.id ? "selected" : ""}>${esc(p.name)}</option>`,
+      )
+      .join(
+        "",
+      )}</select></label><label>鱼获备注<textarea name="note" maxlength="500" rows="3" placeholder="拟饵、天气，或今天的小故事。">${esc(r?.note ?? "")}</textarea></label><div class="notice sky">请手动确认鱼种和实测尺寸。${r?.added ? "鱼已入缸，原始鱼种和体长已锁定。" : "实拍记录会保留原始测量值。"}</div><button class="pixel-btn coral wide" type="submit">${r ? "保存修改" : "保存鱼获记录"}</button></form>`,
+  );
+  const input = document.querySelector<HTMLInputElement>("#photo-input");
+  input?.addEventListener("change", () => {
+    const f = input.files?.[0],
+      img = document.querySelector<HTMLImageElement>("#photo-preview");
+    if (f && img) {
+      const url = URL.createObjectURL(f);
+      modalUrls.push(url);
+      img.src = url;
+      img.hidden = false;
+    }
+  });
+}
+function toLocalInput(at: number) {
+  const d = new Date(at);
+  return new Date(at - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+function catalogPage() {
+  const caught = new Set(S().records.map((r) => r.species));
+  return `${heading("KNOW YOUR WATER", "路亚鱼种图鉴", "认识六位淡水路亚对象鱼。每一个种类，都有属于自己的像素形象。")}<div class="tabs"><button data-action="catalog-tab" data-key="all" aria-pressed="${catalogFilter === "all"}">全部 6 种</button><button data-action="catalog-tab" data-key="caught" aria-pressed="${catalogFilter === "caught"}">已记录 ${caught.size} 种</button></div><div class="species-grid">${
+    speciesKeys
+      .filter((k) => catalogFilter === "all" || caught.has(k))
+      .map(
+        (k) =>
+          `<button class="species-card" data-action="species-detail" data-key="${k}" style="--accent:${SPECIES[k].color}"><span class="species-no">No. 0${speciesKeys.indexOf(k) + 1}</span><div>${fishImage({ species: k })}</div><span class="eyebrow">${SPECIES[k].latin}</span><h2>${SPECIES[k].name}</h2><p>${SPECIES[k].habitat}</p>${badge(caught.has(k) ? "已记录" : "等待相遇", caught.has(k) ? "mint" : "muted")}<span class="species-link">查看鱼种档案</span></button>`,
+      )
+      .join("") ||
+    empty(
+      "还没有记录鱼种",
+      "去钓场或记录一次真实鱼获，点亮图鉴。",
+      btn("去钓场", "go-fishing", "gold"),
+    )
+  }</div>`;
+}
+function speciesDetail(k: SpeciesKey) {
+  const sp = SPECIES[k],
+    records = S().records.filter((r) => r.species === k);
+  modal(
+    sp.name,
+    `<div class="species-hero" style="--accent:${sp.color}">${fishImage({ species: k })}</div><span class="eyebrow">${sp.latin}</span><h3>常见环境</h3><p>${sp.habitat}</p><h3>路亚小提示</h3><p>${sp.tip}</p><div class="notice sky">已记录 ${records.length} 尾${records.length ? ` · 最大体长 ${Math.max(...records.map((r) => r.length))} cm` : ""}</div><h3>它的变异可能</h3><div class="map-fishes">${(["flame", "thunder", "star"] as const).map((t) => `<div>${fishImage({ species: k, trait: t })}<span>${TRAITS[t].name}</span></div>`).join("")}</div>${btn("去水边找它", "go-fishing", "gold")}`,
+  );
+}
+function profilePage() {
+  const s = S();
+  return `${heading("THIS IS YOUR WATER STORY", "我的水边档案", "本机角色、任务进度和存档，都在这里。")}<div class="profile-layout"><section class="profile-card">${icon("user")}<span class="eyebrow">LURE FISHING CLUB</span><h2>${esc(s.profile.name)}</h2><p>第 ${Math.max(1, Math.floor((Date.now() - s.profile.created) / 86400000) + 1)} 天的水边生活</p><div class="profile-score"><strong>${fmt(s.coins)}</strong><span>共同金币</span></div>${btn("修改昵称", "rename-profile", "indigo")}<div class="profile-data"><span>总抛投 <b>${s.stats.casts}</b></span><span>总钓获 <b>${s.stats.catches}</b></span><span>总喂养 <b>${s.stats.feeds}</b></span><span>竞技胜场 <b>${s.stats.wins}</b></span></div></section><div><section>${sectionHead("SMALL STEPS. BIG STORIES.", "水边成长任务")}<div class="mission-list">${MISSIONS.map(
+    (m) => {
+      const progress = m.progress(s),
+        done = s.stats.missions.includes(m.key);
+      return `<article class="mission"><div class="mission-icon">${icon(done ? "check" : "trophy")}</div><div><h3>${m.name}</h3><p>${m.desc} · ${Math.min(progress, m.target)}/${m.target}</p><div class="progress"><i style="width:${Math.min(100, (progress / m.target) * 100)}%"></i></div></div>${btn(done ? "已领取" : `+${m.reward} 领取`, "claim-mission", progress >= m.target ? "gold" : "indigo", `data-key="${m.key}" ${done || progress < m.target ? "disabled" : ""}`)}</article>`;
+    },
+  ).join(
+    "",
+  )}</div></section><section class="settings-panel">${sectionHead("SAFE IN YOUR POCKET", "设置与存档")}<label class="switch-row"><div><strong>像素提示音</strong><p>点击、喂养、钓获和对战的短音效</p></div><input type="checkbox" id="sound-setting" ${s.settings.sound ? "checked" : ""} role="switch" aria-label="像素提示音"></label><label class="switch-row"><div><strong>减少动态效果</strong><p>减少鱼群游动与冲刺，保留必要游戏反馈</p></div><input type="checkbox" id="motion-setting" ${s.settings.reducedMotion ? "checked" : ""} role="switch" aria-label="减少动态效果"></label><div class="save-actions">${btn("导出存档（含照片）", "export-save", "mint")}${btn("导入存档", "import-save", "indigo")}${btn("玩法说明", "help", "indigo")}</div><p class="fineprint">存档保存在当前浏览器。清除浏览器数据会移除进度，建议定期导出备份。定位与安装到主屏幕需要 HTTPS 或 localhost。</p><div class="about-brand"><img src="${APP_BASE}assets/brand-logo.png" alt="LURE FISHING 品牌标志"><span>像素水域 WEB24.1<br>PHASER 4 · LOCAL SAVE · PWA</span></div></section></div></div><input id="import-file" type="file" accept="application/json,.json" hidden>`;
+}
+function battleLobby() {
+  const s = S(),
+    pending = s.battles.find((b) => !b.claimed && !b.abandoned),
+    p = pet();
+  modal(
+    "水域竞技 · 单机",
+    `<div class="notice coral"><strong>自动对战 / 3 回合</strong><p>按体长匹配同组水域守卫，比较最终剩余体力比例。鱼食变异、装备和水域共鸣一起生效。</p></div><div class="battle-match"><div>${fishImage(p)}<h3>${esc(p.name)}</h3><p>${lengthOf(p)} cm · ${sizeGroup(p)}</p>${badge(TRAITS[p.trait].name, "violet")}</div><strong>VS</strong><div>${icon("trophy")}<h3>水域守卫</h3><p>相近体长 · 独立 NPC</p>${badge(MAPS[s.activeMap].name, "sky")}</div></div><div class="mini-stats">${Object.entries(
+      petStats(s, p),
+    )
+      .map(
+        ([k, v]) =>
+          `<div><strong>${v}</strong><span>${({ hp: "体力", attack: "攻击", defense: "防御", speed: "速度" } as any)[k]}</span></div>`,
+      )
+      .join(
+        "",
+      )}</div><p>成长 ${p.growth}/100 · ${p.growth >= 100 ? "这位伙伴已经准备好了。" : "先把伙伴喂养到成鱼，再来切磋。"}</p>${pending ? btn("继续未完成的对战", "resume-battle", "coral", `data-id="${pending.id}"`) : btn("进入竞技 · 自动开战", "start-battle", "coral", p.growth < 100 ? "disabled" : "")}<div class="button-row">${btn("先去喂养", "food-bag", "mint")}${btn("调整装备", "go-gear", "indigo")}</div><p class="fineprint">胜利 +60 金币，惜败 +20 金币。主动退出没有奖励。当前为本机 NPC 对战。</p>`,
+  );
+}
+function playBattle(b: Battle) {
+  engine?.destroy();
+  engine = undefined;
+  battleReady = false;
+  const p = S().pets.find((p) => p.id === b.petId)!;
+  modal(
+    `${MAPS[b.map].name} · 水域竞技`,
+    `<div class="battle-theatre"><div id="battle-canvas" class="game-canvas" role="img" aria-label="${esc(p.name)}与水域守卫自动对战"></div></div><div id="battle-summary" class="battle-summary" aria-live="polite"><h3>对战进行中…</h3><p>成长、变异与装备正在发挥作用。</p></div><div class="button-row"><button id="battle-claim" class="pixel-btn gold" data-action="claim-battle" data-id="${b.id}" disabled>结算中…</button>${btn("退出本场", "abandon-battle", "indigo", `data-id="${b.id}"`)}</div><details class="battle-log"><summary>查看回合记录</summary>${b.rounds.map((r) => `<p>第 ${r.round} 回合：造成 ${r.playerDamage} / 受到 ${r.enemyDamage}${r.heal ? ` / 恢复 ${r.heal}` : ""}</p>`).join("")}</details>`,
+    "battle-modal",
+  );
+  modalEngine = new WaterEngine(
+    document.querySelector<HTMLElement>("#battle-canvas")!,
+    {
+      mode: "battle",
+      state: S,
+      battle: b,
+      onHit: () => playTone(S().settings.sound, "hit"),
+      onBattleEnd: () => {
+        battleReady = true;
+        const summary = document.querySelector("#battle-summary"),
+          claim = document.querySelector<HTMLButtonElement>("#battle-claim");
+        if (summary)
+          summary.innerHTML = `<h3>${b.win ? "胜利！你的伙伴闪闪发光。" : "这一次，守卫更胜一筹。"}</h3><p>${b.win ? "培养的每一步，都在水下得到了回响。" : "继续搭配鱼食、装备与水域共鸣，再来挑战。"}</p>`;
+        if (claim) {
+          claim.disabled = false;
+          claim.textContent = `领取 ${b.reward} 金币`;
+        }
+        playTone(S().settings.sound, b.win ? "catch" : "click");
+      },
+    },
+  );
+}
+async function handleAction(el: HTMLElement) {
+  const a = el.dataset.action!,
+    key = el.dataset.key ?? "",
+    recordId = el.dataset.id ?? "";
+  if (a.startsWith("go-")) {
+    go(a.slice(3));
+    return;
+  }
+  switch (a) {
+    case "quick-start":
+      store.replace(initialState("苇岸旅人"));
+      go("home");
+      render();
+      break;
+    case "study-start":
+      await startStudyTask(Number(key));
+      break;
+    case "study-capture":
+      recordForm();
+      await useStudyPhoto();
+      break;
+    case "study-retry": {
+      const form = modalRoot.querySelector<HTMLFormElement>("#record-form");
+      if (!form) throw Error("任务表单已关闭，请重新载入任务");
+      form.querySelector(".study-error")?.remove();
+      form.requestSubmit();
+      break;
+    }
+    case "close-modal":
+      userCloseModal();
+      break;
+    case "daily":
+      mutate((s) => dailyReward(s));
+      toast("补给到手：40 金币，成长颗粒 ×2");
+      break;
+    case "select-pet":
+      mutate((s) => (s.selected = recordId));
+      break;
+    case "food-bag":
+      foodBag();
+      break;
+    case "select-food":
+      selectedFood = key as FoodKey;
+      foodBag();
+      break;
+    case "feed": {
+      const p = pet(),
+        before = p.trait;
+      const message = mutate((s) => feed(s, p.id, key as FoodKey), false);
+      modalDirty = true;
+      engine?.feed(p.id);
+      playTone(S().settings.sound, "feed");
+      updateCoins();
+      const next = pet();
+      setTimeout(() => engine?.refresh(), 950);
+      foodBag();
+      toast(message);
+      if (before !== next.trait) playTone(S().settings.sound, "catch");
+      break;
+    }
+    case "buy-food":
+      mutate((s) => buyFood(s, key as FoodKey), false);
+      foodBag();
+      updateCoins();
+      toast(`补充了 1 份${FOODS[key as FoodKey].name}`);
+      break;
+    case "mutations":
+      mutations();
+      break;
+    case "rename-pet":
+      modal(
+        "给伙伴一个名字",
+        `<form id="rename-pet-form"><label>伙伴名字<input name="name" required maxlength="24" value="${esc(pet().name)}"></label><button class="pixel-btn mint" type="submit">保存名字</button></form>`,
+      );
+      break;
+    case "fullscreen": {
+      const t = document.querySelector<HTMLElement>(".theatre")!;
+      t.classList.add("immersive");
+      try {
+        if (t.requestFullscreen) await t.requestFullscreen();
+      } catch {
+        /* CSS fullscreen remains available. */
+      }
+      break;
+    }
+    case "exit-fullscreen":
+      document.querySelector(".theatre")?.classList.remove("immersive");
+      if (document.fullscreenElement) await document.exitFullscreen();
+      break;
+    case "map-tab":
+      mapTab = key as typeof mapTab;
+      render();
+      break;
+    case "map-detail":
+      mapDetail(key as MapKey);
+      break;
+    case "use-map":
+      mutate((s) => {
+        const k = key as MapKey;
+        unlockMap(s, k);
+        s.activeMap = k;
+      });
+      toast(`已经来到${MAPS[key as MapKey].name}`);
+      break;
+    case "add-spot":
+      spotForm();
+      break;
+    case "edit-spot":
+      spotForm(S().spots.find((p) => p.id === recordId));
+      break;
+    case "delete-spot":
+      mutate((s) => {
+        s.spots = s.spots.filter((p) => p.id !== recordId);
+        s.records.forEach((r) => {
+          if (r.spotId === recordId) delete r.spotId;
+        });
+      });
+      toast("钓点已删除");
+      break;
+    case "focus-spot": {
+      const p = S().spots.find((p) => p.id === recordId);
+      if (p) {
+        leafletMap?.setView([p.lat, p.lng], 15);
+        document
+          .querySelector("#spot-map")
+          ?.scrollIntoView({ behavior: "smooth" });
+      }
+      break;
+    }
+    case "locate":
+      if (!navigator.geolocation)
+        throw Error("当前浏览器不支持定位，可手动添加坐标");
+      toast("正在请求当前位置…");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (route === "maps" && mapTab === "spots") {
+            leafletMap?.setView(
+              [pos.coords.latitude, pos.coords.longitude],
+              15,
+            );
+            spotForm({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          }
+        },
+        () => toast("未能获取位置。可以点击地图或手动添加钓点。"),
+        { enableHighAccuracy: true, timeout: 12000 },
+      );
+      break;
+    case "fish-action":
+      if (["success", "failed"].includes(fishingStatus?.phase ?? "")) {
+        render();
+        break;
+      }
+      engine?.action();
+      break;
+    case "add-fish": {
+      mutate((s) => addToTank(s, recordId));
+      toast("新伙伴已经游进鱼缸");
+      go("tank");
+      break;
+    }
+    case "gear-tab":
+      gearFilter = key as typeof gearFilter;
+      render();
+      break;
+    case "equip":
+      mutate((s) => buyEquip(s, key as GearKey));
+      toast("装备就绪，钓场与鱼缸共鸣已生效");
+      break;
+    case "record-photo":
+      recordForm();
+      break;
+    case "record-detail":
+      await recordDetail(recordId);
+      break;
+    case "edit-record":
+      recordForm(S().records.find((r) => r.id === recordId));
+      break;
+    case "delete-record-confirm":
+      modal(
+        "删除这条手记？",
+        `<p>删除鱼获记录和本机照片。已经入缸的伙伴会继续留在鱼缸。</p><div class="button-row">${btn("保留记录", "close-modal", "indigo")}${btn("删除这条记录", "delete-record", "coral", `data-id="${recordId}"`)}</div>`,
+      );
+      break;
+    case "delete-record": {
+      const r = S().records.find((r) => r.id === recordId);
+      mutate((s) => (s.records = s.records.filter((r) => r.id !== recordId)));
+      if (r?.photoId && !S().records.some((v) => v.photoId === r.photoId))
+        await deletePhoto(r.photoId);
+      toast("鱼获记录已删除");
+      break;
+    }
+    case "journal-tab":
+      journalFilter = key;
+      render();
+      break;
+    case "catalog-tab":
+      catalogFilter = key;
+      render();
+      break;
+    case "species-detail":
+      speciesDetail(key as SpeciesKey);
+      break;
+    case "claim-mission":
+      mutate((s) => claimMission(s, key));
+      toast("任务奖励已领取");
+      break;
+    case "rename-profile":
+      modal(
+        "修改昵称",
+        `<form id="profile-form"><label>我的昵称<input name="name" maxlength="16" required value="${esc(S().profile.name)}"></label><button class="pixel-btn mint" type="submit">保存</button></form>`,
+      );
+      break;
+    case "export-save": {
+      el.setAttribute("disabled", "");
+      toast("正在整理进度和照片…");
+      try {
+        downloadJson(
+          `LURE-FISHING-${new Date().toISOString().slice(0, 10)}.json`,
+          await createBackup(S()),
+        );
+        toast("存档已导出，照片也在备份里");
+      } finally {
+        el.removeAttribute("disabled");
+      }
+      break;
+    }
+    case "export-raw":
+      downloadJson("LURE-FISHING-原始存档.json", { raw: store.raw() });
+      break;
+    case "import-save": {
+      let input = document.querySelector<HTMLInputElement>("#import-file");
+      if (!input) {
+        input = document.createElement("input");
+        input.type = "file";
+        input.id = "import-file";
+        input.accept = ".json,application/json";
+        input.hidden = true;
+        app.appendChild(input);
+      }
+      input.click();
+      break;
+    }
+    case "help":
+      modal(
+        "欢迎来到像素水域",
+        `<div class="help-steps"><h3>01 / 去钓一尾</h3><p>像素钓场中抛投、等口、扬竿，在绿区收线 3 次。钓获会自动写入手记并获得金币。</p><h3>02 / 把伙伴养大</h3><p>手记里选择「放入鱼缸」，每一尾独立养成。成长每增加 10，体长增加 1 cm；100 成鱼，200 传说。</p><h3>03 / 培养变异</h3><p>相同特殊鱼食 3 点觉醒。成长颗粒不改变路线，虹晶营养冻为现有路线增加 2 点。</p><h3>04 / 装备与地图</h3><p>在装备墙购买并装备，直接影响收线、成长和战斗。六个水域有不同鱼种与变异加成。</p><h3>05 / 自动竞技</h3><p>成鱼匹配相近体长的 NPC。三回合后按剩余体力比例结算。每场奖励只能领取一次。</p><h3>06 / 留住真实鱼获</h3><p>相机或相册记录，手动输入鱼种、尺寸和钓点。照片在本机，导出备份可一并保存。</p></div>`,
+      );
+      break;
+    case "battle-lobby":
+      battleLobby();
+      break;
+    case "start-battle": {
+      const b = mutate((s) => startBattle(s, s.selected), false);
+      playBattle(b);
+      break;
+    }
+    case "resume-battle": {
+      const b = S().battles.find(
+        (b) => b.id === recordId && !b.claimed && !b.abandoned,
+      );
+      if (b) playBattle(b);
+      break;
+    }
+    case "claim-battle":
+      if (!battleReady) break;
+      {
+        const reward = mutate((s) => claimBattle(s, recordId));
+        toast(`竞技结算完成，获得 ${reward} 金币`);
+        break;
+      }
+    case "abandon-battle":
+      mutate((s) => {
+        const b = s.battles.find((b) => b.id === recordId);
+        if (b && !b.claimed) b.abandoned = true;
+      });
+      toast("已退出本场对战");
+      break;
+  }
+}
+document.addEventListener("click", (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action]");
+  if (!el || (el instanceof HTMLButtonElement && el.disabled)) return;
+  playTone(store.state?.settings.sound ?? false);
+  void handleAction(el).catch((e) =>
+    toast(e instanceof Error ? e.message : "操作未完成，请重试"),
+  );
+});
+document.addEventListener("submit", (e) => {
+  const form = e.target as HTMLFormElement;
+  if (!form.id) return;
+  e.preventDefault();
+  void submitForm(form).catch((error) => {
+    toast(error instanceof Error ? error.message : "保存失败");
+    form
+      .querySelector<HTMLButtonElement>("[type=submit]")
+      ?.removeAttribute("disabled");
+  });
+});
+async function submitForm(form: HTMLFormElement) {
+  const data = new FormData(form);
+  const val = (k: string) => String(data.get(k) ?? "").trim();
+  const submit = form.querySelector<HTMLButtonElement>("[type=submit]");
+  if (submit?.disabled) return;
+  if (form.id === "onboard-form") {
+    if (store.error) {
+      modal(
+        "恢复还是新建？",
+        `<p>当前存档读取失败。先导出原始存档，再导入备份恢复。</p>${btn("导出原始存档", "export-raw")}${btn("导入备份", "import-save")}`,
+      );
+      return;
+    }
+    store.replace(initialState(val("name"), val("starter") as SpeciesKey));
+    go("home");
+    render();
+    toast("第一尾伙伴，已经在水域等你了");
+  }
+  if (form.id === "rename-pet-form") {
+    if (!val("name")) throw Error("请输入伙伴名字");
+    mutate((s) => {
+      s.pets.find((p) => p.id === s.selected)!.name = val("name");
+    });
+  }
+  if (form.id === "profile-form") {
+    if (!val("name")) throw Error("请输入昵称");
+    mutate((s) => (s.profile.name = val("name")));
+  }
+  if (form.id === "spot-form") {
+    const p: Spot = {
+      id: form.dataset.id || id(),
+      name: val("name"),
+      lat: Number(val("lat")),
+      lng: Number(val("lng")),
+      note: val("note"),
+    };
+    if (
+      !p.name ||
+      !Number.isFinite(p.lat) ||
+      p.lat < -90 ||
+      p.lat > 90 ||
+      !Number.isFinite(p.lng) ||
+      p.lng < -180 ||
+      p.lng > 180
+    )
+      throw Error("请输入正确的名称与经纬度");
+    mutate((s) => {
+      if (s.spots.length >= 1000 && !form.dataset.id)
+        throw Error("钓点数量已达上限");
+      const i = s.spots.findIndex((v) => v.id === p.id);
+      if (i >= 0) s.spots[i] = p;
+      else s.spots.unshift(p);
+    });
+    toast("钓点已收藏");
+  }
+  if (form.id === "record-form") {
+    submit?.setAttribute("disabled", "");
+    const old = S().records.find((r) => r.id === form.dataset.id);
+    const species = old?.added ? old.species : (val("species") as SpeciesKey);
+    const length = old?.added ? old.length : Number(val("length")),
+      weight = Number(val("weight")),
+      at = new Date(val("at")).getTime();
+    if (
+      !speciesKeys.includes(species) ||
+      !Number.isFinite(length) ||
+      length < 1 ||
+      length > 300 ||
+      !Number.isFinite(weight) ||
+      weight < 0 ||
+      weight > 500 ||
+      !Number.isFinite(at)
+    )
+      throw Error("请检查鱼种、尺寸与日期");
+    let photoId = old?.photoId;
+    if (!old) {
+      const file = data.get("photo");
+      if ((!(file instanceof File) || !file.size) && !studyPhotoBlob)
+        throw Error("请先选择一张鱼获照片");
+      const blob =
+        file instanceof File && file.size
+          ? await optimizePhoto(file)
+          : studyPhotoBlob!;
+      photoId = id();
+      await savePhoto(photoId, blob);
+    }
+    const record: CatchRecord = {
+      id: old?.id ?? id(),
+      species,
+      length,
+      weight,
+      at,
+      source: old?.source ?? "photo",
+      ...(photoId ? { photoId } : {}),
+      note: val("note"),
+      ...(val("spot") ? { spotId: val("spot") } : {}),
+      added: old?.added ?? false,
+      map: old?.map ?? S().activeMap,
+    };
+    try {
+      mutate((s) => {
+        const i = s.records.findIndex((r) => r.id === record.id);
+        if (i >= 0) s.records[i] = record;
+        else s.records.unshift(record);
+      });
+    } catch (error) {
+      if (!old && photoId) await deletePhoto(photoId);
+      throw error;
+    }
+    go("journal");
+    studyPhotoBlob = undefined;
+    toast(old ? "手记已更新" : "鱼获已保存，点开记录就可以入缸");
+  }
+}
+document.addEventListener("change", (e) => {
+  const input = e.target as HTMLInputElement;
+  if (input.id === "sound-setting") {
+    mutate((s) => (s.settings.sound = input.checked), false);
+    playTone(input.checked, "catch");
+  }
+  if (input.id === "motion-setting") {
+    mutate((s) => (s.settings.reducedMotion = input.checked));
+  }
+  if (input.id === "import-file") {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (file.size > 100 * 1024 * 1024) {
+      toast("备份文件超过 100 MB，无法导入");
+      return;
+    }
+    void file
+      .text()
+      .then((raw) => {
+        const parsed = JSON.parse(raw);
+        modal(
+          "导入这个存档？",
+          `<p>导入后会使用备份中的角色、鱼群、装备和照片。当前进度建议先导出保留。</p><div class="button-row">${store.state ? btn("先导出当前存档", "export-save", "mint") : ""}<button class="pixel-btn coral" id="confirm-import">导入并恢复</button></div>`,
+        );
+        document
+          .querySelector("#confirm-import")
+          ?.addEventListener("click", async () => {
+            const b =
+              document.querySelector<HTMLButtonElement>("#confirm-import")!;
+            b.disabled = true;
+            try {
+              await restoreBackup(parsed, store);
+              go("home");
+              render();
+              toast("角色与鱼群已经恢复");
+            } catch (error) {
+              b.disabled = false;
+              toast((error as Error).message);
+            }
+          });
+      })
+      .catch(() => toast("无法读取备份，请选择本 App 导出的 JSON 文件"));
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement)
+    document.querySelector(".theatre")?.classList.remove("immersive");
+});
+window.addEventListener("hashchange", render);
+window.addEventListener("storage", (e) => {
+  if (e.key === SAVE_KEY) {
+    toast("另一个标签页更新了存档，请刷新后继续，避免覆盖进度");
+  }
+});
+window.addEventListener("online", () => toast("已连接网络"));
+window.addEventListener("offline", () =>
+  toast("已离线，钓场与养成可以继续使用"),
+);
+render();
+if ("serviceWorker" in navigator && import.meta.env.PROD)
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker
+      .register(assetUrl("sw.js"), { scope: APP_BASE })
+      .catch(() => {
+        /* The app also works without installation. */
+      });
+  });

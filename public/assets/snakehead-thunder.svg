@@ -1,0 +1,30 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="128" height="80" viewBox="0 0 128 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Frame">
+<path id="Vector" d="M18 36H32V24H90V28H110V34H120V48H110V56H42V52H24V48H18V56H8V28H16V32H18V36Z" fill="#73CEEC" stroke-width="4" stroke="#101B32"/>
+<path id="Vector_2" d="M34 44H94V50H106V54H82V60H48V56H34V44Z" fill="#DFC98B"/>
+<path id="Vector_3" d="M32 32H80V36H94V40H50V44H30L32 32Z" fill="#36546A"/>
+<path id="Vector_4" d="M34 26V18H88V22H102V28L34 26ZM48 54V62H92V56L48 54Z" fill="#36546A" stroke-width="2" stroke="#101B32"/>
+<path id="Vector_5" d="M42 38H38V40H42V38Z" fill="#73CEEC"/>
+<path id="Vector_6" d="M52 38H48V40H52V38Z" fill="#DFC98B"/>
+<path id="Vector_7" d="M62 38H58V40H62V38Z" fill="#73CEEC"/>
+<path id="Vector_8" d="M72 38H68V40H72V38Z" fill="#DFC98B"/>
+<path id="Vector_9" d="M82 38H78V40H82V38Z" fill="#73CEEC"/>
+<path id="Vector_10" d="M42 46H38V48H42V46Z" fill="#DFC98B"/>
+<path id="Vector_11" d="M52 46H48V48H52V46Z" fill="#73CEEC"/>
+<path id="Vector_12" d="M62 46H58V48H62V46Z" fill="#DFC98B"/>
+<path id="Vector_13" d="M72 46H68V48H72V46Z" fill="#73CEEC"/>
+<path id="Vector_14" d="M82 46H78V48H82V46Z" fill="#DFC98B"/>
+<path id="Vector_15" d="M46 32H40V38H46V32Z" fill="#243A51"/>
+<path id="Vector_16" d="M56 32H50V38H56V32Z" fill="#243A51"/>
+<path id="Vector_17" d="M66 32H60V38H66V32Z" fill="#243A51"/>
+<path id="Vector_18" d="M76 32H70V38H76V32Z" fill="#243A51"/>
+<path id="Vector_19" d="M86 32H80V38H86V32Z" fill="#243A51"/>
+<path id="Vector_20" d="M108 32H98V42H108V32Z" fill="#101B32"/>
+<path id="Vector_21" d="M104 32H100V36H104V32Z" fill="#FFF0C4"/>
+<path id="Vector_22" d="M88 38H86V52H88V38Z" fill="#36546A"/>
+<path id="Vector_23" d="M116 46H108V48H116V46Z" fill="#101B32"/>
+<path id="Vector_24" d="M42 28L54 4H64L60 16H74L58 36H50L56 24L42 28ZM34 50L24 62H40L28 76H44L54 58L34 50Z" fill="#F9E277" stroke-width="2" stroke="#101B32"/>
+<path id="Vector_25" d="M72 36H68V40H72V36Z" fill="#F9E277"/>
+<path id="Vector_26" d="M84 44H80V48H84V44Z" fill="#F9E277"/>
+</g>
+</svg>

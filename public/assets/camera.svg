@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="20" viewBox="0 0 24 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="camera">
+<path id="Vector" d="M2 3H6V0H13V3H18V1H22V3H23V4H24V19H23V20H1V19H0V4H2V3Z" fill="#182438"/>
+<path id="Vector_2" d="M1 5H23V18H22V19H2V18H1V5Z" fill="#69B9F0"/>
+<path id="Vector_3" d="M2 5H9V7H2V5ZM7 1H12V3H7V1Z" fill="#C5E8FF"/>
+<path id="Vector_4" d="M19 2H21V4H19V2Z" fill="#EB7768"/>
+<path id="Vector_5" d="M2 16H22V18H2V16ZM3 9H5V14H3V9Z" fill="#42799C"/>
+<path id="Vector_6" d="M10 6H17V7H19V9H20V15H18V17H10V16H8V14H7V9H8V7H10V6Z" fill="#182438"/>
+<path id="Vector_7" d="M10 8H17V9H18V14H17V16H11V15H9V10H10V8Z" fill="#F1BD4A"/>
+<path id="Vector_8" d="M10 9H16V10H11V13H10V9Z" fill="#FFE69A"/>
+<path id="Vector_9" d="M12 10H16V14H12V10Z" fill="#42C8B5"/>
+</g>
+</svg>

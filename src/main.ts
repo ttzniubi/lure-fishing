@@ -285,17 +285,37 @@ function renderStudyLauncher() {
     )}</div><p class="fineprint">这里只重置本机评估进度，不影响普通试玩存档。没有上传问卷或操作数据；计时与观察由主持人按 Word 问卷记录。</p><a class="text-link" href="${APP_BASE}">打开普通试玩</a></main>`;
 }
 async function useStudyPhoto() {
-  const response = await fetch(assetUrl("assets/study-catch.png"));
-  if (!response.ok) throw Error("示例照片加载失败，请重新载入任务");
-  studyPhotoBlob = await response.blob();
   const input = modalRoot.querySelector<HTMLInputElement>("#photo-input");
   const preview = modalRoot.querySelector<HTMLImageElement>("#photo-preview");
   if (!input || !preview) throw Error("拍照表单已关闭，请重新载入任务");
+  const submit = input.form?.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  );
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = "示例照片准备中…";
+  }
+  // The task seed already stored this image. Do not fetch it again after timing starts.
+  let blob = await getPhoto(STUDY_PHOTO);
+  if (!blob) {
+    const response = await fetch(assetUrl("assets/study-catch.png"));
+    if (!response.ok) throw Error("示例照片加载失败，请重新载入任务");
+    blob = await response.blob();
+  }
+  if (!input.isConnected) return;
+  studyPhotoBlob = blob;
   input.required = false;
-  preview.src = assetUrl("assets/study-catch.png");
+  const url = URL.createObjectURL(blob);
+  modalUrls.push(url);
+  preview.src = url;
   preview.hidden = false;
+  await preview.decode();
   const caption = input.parentElement?.querySelector("span");
   if (caption) caption.textContent = "已使用测试示例照片，也可以重新拍摄";
+  if (submit) {
+    submit.disabled = false;
+    submit.textContent = "保存鱼获记录";
+  }
 }
 async function startStudyTask(task: number) {
   if (![1, 2, 3, 4].includes(task)) throw Error("任务不存在");

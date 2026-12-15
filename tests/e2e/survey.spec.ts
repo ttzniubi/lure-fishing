@@ -38,7 +38,9 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
       ),
     });
   });
-  await page.goto(process.env.SURVEY_LIVE_URL || "/survey/?round=pilot");
+  await page.goto(process.env.SURVEY_LIVE_URL || "/survey/?round=pilot", {
+    waitUntil: "domcontentloaded",
+  });
   await expect(page.locator("#round-badge")).toHaveText("1 人预试");
   await expect(page.locator("h1")).toContainText("先玩一会儿");
   expect(
@@ -59,7 +61,9 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
   const frame = page.frameLocator("#app-frame");
   for (let n = 1; n <= 4; n++) {
     await page.locator("#start-task").click();
-    await expect(page.locator("#finish")).toBeEnabled();
+    await expect(page.locator("#finish")).toBeEnabled({
+      timeout: live ? 60000 : 5000,
+    });
     await expect(page.locator("#loading")).toBeHidden();
     if (n === 1) {
       await frame.getByRole("button", { name: "拍摄这尾鱼" }).click();
@@ -116,10 +120,11 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
   await page.locator("#next").click();
   await page.locator('[name=q18][value="7"]').check();
   await page.locator("[name=q19]").fill("QA ONLY — not a human respondent.");
-  await page.screenshot({
-    path: "test-results/survey-mobile-submit.png",
-    fullPage: true,
-  });
+  if (!live)
+    await page.screenshot({
+      path: "test-results/survey-mobile-submit.png",
+      fullPage: true,
+    });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -149,7 +154,7 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
   expect(JSON.stringify(payloads[0])).not.toMatch(
     /data:image|photoId|userAgent|phone/,
   );
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("h1")).toContainText("回答已保存");
   expect(errors).toEqual([]);
   if (live)

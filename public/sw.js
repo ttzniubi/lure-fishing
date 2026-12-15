@@ -54,7 +54,7 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(
     caches
-      .match(event.request, { ignoreVary: true })
+      .match(event.request, { ignoreVary: true, ignoreSearch: true })
       .then((cached) => cached || fetch(event.request)),
   );
 });

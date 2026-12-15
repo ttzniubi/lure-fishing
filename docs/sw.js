@@ -1,6 +1,6 @@
 const BASE = new URL(".", self.location.href);
 const PREFIX = "lure-fishing-" + encodeURIComponent(BASE.pathname) + "-";
-const CACHE = PREFIX + "9c5ae07d70d5";
+const CACHE = PREFIX + "f136b4aaaa63";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -54,7 +54,7 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(
     caches
-      .match(event.request, { ignoreVary: true })
+      .match(event.request, { ignoreVary: true, ignoreSearch: true })
       .then((cached) => cached || fetch(event.request)),
   );
 });

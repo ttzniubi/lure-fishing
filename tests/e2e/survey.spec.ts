@@ -15,7 +15,7 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
   let attempt = 0;
   const live = process.env.SURVEY_LIVE_QA === "1";
   if (!live)
-    await page.route("**/survey/config.js", (r) =>
+    await page.route("**/survey/config.js*", (r) =>
       r.fulfill({
         contentType: "application/javascript",
         body: `window.LURE_SURVEY_CONFIG={provider:'supabase',enabled:true,url:'https://qa-project.supabase.co',publishableKey:'sb_publishable_QA_ONLY',appVersion:'WEB24.1',questionnaireVersion:'Q01'};`,
@@ -169,7 +169,7 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
 });
 
 test("未连接后台时保留草稿并明确说明尚未提交", async ({ page }) => {
-  await page.route("**/survey/config.js", (r) =>
+  await page.route("**/survey/config.js*", (r) =>
     r.fulfill({
       contentType: "application/javascript",
       body: `window.LURE_SURVEY_CONFIG={enabled:false,appVersion:'WEB24.1',questionnaireVersion:'Q01'};`,

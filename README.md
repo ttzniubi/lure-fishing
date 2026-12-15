@@ -14,6 +14,17 @@
 
 GitHub Pages 不提供中国大陆各地区、运营商的连通性保证。本站是否能在某个网络打开，需要用该网络实际验证；源码托管在 GitHub 不等于已获得大陆 CDN 加速。
 
+## 在线真人试玩问卷
+
+- 初测入口：<https://ttzniubi.github.io/lure-fishing/survey/>
+- 单独预试：<https://ttzniubi.github.io/lure-fishing/survey/?round=pilot>
+- 手机页面内嵌四项独立任务，再填写 19 题；匿名、自助完成，不需要 Figma 或参与者注册。
+- 回答保存至负责人 Supabase 项目，公开站点不包含原始答卷。提交需联网并收到服务端回执；失败保留本机草稿，可幂等重试。
+- `backend/` 提供建表、写入验证与私有汇总 SQL。公开配置只包含 publishable key，不得改成 secret/service_role key。
+- 当前仅开放 WEB24.1 / Q01 的预试与初测，改版后的新用户复测需另设版本；不能把 QA 或预试计入初测。
+
+问卷统计的完成情况是参与者自述；程序目标检测、任务用时分别保存，不冒充主持人观察或设备性能跑分。需要课堂评估的现场观察记录时，应另由主持人记录。
+
 ## 开发和更新
 
 需要 Node.js 22.12 或更新版本。

@@ -37,6 +37,14 @@ self.addEventListener("fetch", (event) => {
   )
     return;
   if (event.request.mode === "navigate") {
+    if (url.pathname.startsWith(new URL("survey/", BASE).pathname)) {
+      event.respondWith(
+        fetch(event.request).catch(() =>
+          caches.match(new URL("survey/index.html", BASE).href),
+        ),
+      );
+      return;
+    }
     event.respondWith(
       fetch(event.request).catch(() =>
         caches.match(new URL("index.html", BASE).href, { ignoreVary: true }),

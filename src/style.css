@@ -4229,3 +4229,7 @@ legend {
   animation-duration: 0.01ms !important;
   transition: none !important;
 }
+/* Self-guided study uses the same product UI; the host launcher stays outside. */
+.survey-embedded .study-return {
+  display: none !important;
+}

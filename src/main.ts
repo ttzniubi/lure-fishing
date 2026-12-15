@@ -86,6 +86,26 @@ let selectedFood: FoodKey = "growth",
   battleReady = false,
   modalDirty = false;
 let studyPhotoBlob: Blob | undefined;
+const surveyParams = new URLSearchParams(location.search);
+const surveyTask = Number(surveyParams.get("task"));
+const surveyBridge =
+  IS_STUDY &&
+  surveyParams.has("survey") &&
+  window.parent !== window &&
+  /^[a-zA-Z0-9-]{8,80}$/.test(surveyParams.get("bridge") || "") &&
+  [1, 2, 3, 4].includes(surveyTask);
+function surveyEvent(event: "ready" | "goal" | "error") {
+  if (surveyBridge)
+    window.parent.postMessage(
+      {
+        type: "lure-study",
+        bridge: surveyParams.get("bridge"),
+        task: surveyTask,
+        event,
+      },
+      location.origin,
+    );
+}
 const esc = (v: unknown) =>
   String(v ?? "").replace(
     /[&<>"']/g,
@@ -280,7 +300,9 @@ async function useStudyPhoto() {
 async function startStudyTask(task: number) {
   if (![1, 2, 3, 4].includes(task)) throw Error("任务不存在");
   const control = app.querySelector<HTMLInputElement>("#study-participant");
-  const participant = control?.value.trim() || "P01";
+  const participant = surveyBridge
+    ? "匿名试玩"
+    : control?.value.trim() || "P01";
   sessionStorage.setItem("study-participant", participant);
   const buttons = app.querySelectorAll<HTMLButtonElement>(
     '[data-action="study-start"]',
@@ -316,12 +338,22 @@ async function startStudyTask(task: number) {
       );
     }
     const dialog = modalRoot.querySelector<HTMLDialogElement>("dialog");
-    dialog?.insertAdjacentHTML(
-      "beforeend",
-      '<a class="study-return" href="#/study">返回主持台</a>',
-    );
+    if (!surveyBridge)
+      dialog?.insertAdjacentHTML(
+        "beforeend",
+        '<a class="study-return" href="#/study">返回主持台</a>',
+      );
     window.scrollTo(0, 0);
+    if (surveyBridge) {
+      document.querySelectorAll('a[href="#/study"]').forEach((a) => a.remove());
+      // Exclude asset loading from task timing. Parent starts its clock on ready.
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      surveyEvent("ready");
+    }
   } catch (error) {
+    surveyEvent("error");
     buttons.forEach((b) => (b.disabled = false));
     throw error;
   }
@@ -668,6 +700,10 @@ async function recordDetail(recordId: string) {
       if (blob && img) {
         const url = URL.createObjectURL(blob);
         modalUrls.push(url);
+        if (surveyTask === 3 && r.id === STUDY_RECORD)
+          img.addEventListener("load", () => surveyEvent("goal"), {
+            once: true,
+          });
         img.src = url;
       }
     } catch (e) {
@@ -949,6 +985,12 @@ async function handleAction(el: HTMLElement) {
       break;
     case "add-fish": {
       mutate((s) => addToTank(s, recordId));
+      if (
+        surveyTask === 2 &&
+        recordId === STUDY_RECORD &&
+        S().records.find((r) => r.id === recordId)?.added
+      )
+        surveyEvent("goal");
       toast("新伙伴已经游进鱼缸");
       go("tank");
       break;
@@ -1202,6 +1244,15 @@ async function submitForm(form: HTMLFormElement) {
     go("journal");
     studyPhotoBlob = undefined;
     toast(old ? "手记已更新" : "鱼获已保存，点开记录就可以入缸");
+    if (
+      [1, 4].includes(surveyTask) &&
+      !old &&
+      record.species === "bass" &&
+      record.length === 38.5 &&
+      record.weight === 1.2 &&
+      record.photoId
+    )
+      surveyEvent("goal");
   }
 }
 document.addEventListener("change", (e) => {
@@ -1264,6 +1315,13 @@ window.addEventListener("offline", () =>
   toast("已离线，钓场与养成可以继续使用"),
 );
 render();
+if (surveyBridge) {
+  document.documentElement.classList.add("survey-embedded");
+  void startStudyTask(surveyTask).catch(() => {
+    app.innerHTML =
+      '<main class="welcome-panel"><h1>任务载入失败</h1><p>请使用上方的“重新载入”按钮重试。</p></main>';
+  });
+}
 if ("serviceWorker" in navigator && import.meta.env.PROD)
   window.addEventListener("load", () => {
     void navigator.serviceWorker

@@ -8,7 +8,11 @@ export default defineConfig({
     headless: true,
     launchOptions: {
       executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
-      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+      args: [
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+        ...(process.env.SURVEY_LIVE_QA === "1" ? ["--no-proxy-server"] : []),
+      ],
     },
     trace: "retain-on-failure",
   },

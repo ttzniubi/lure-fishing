@@ -23,6 +23,9 @@ export default defineConfig({
         const publicFiles = readdirSync("public/assets")
           .filter((f) => /\.(png|webp)$/.test(f))
           .map((f) => `assets/${f}`);
+        publicFiles.push(
+          ...readdirSync("public/survey").map((f) => `survey/${f}`),
+        );
         const hash = createHash("sha256").update(
           JSON.stringify(Object.keys(bundle)),
         );

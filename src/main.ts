@@ -422,7 +422,7 @@ async function startStudyTask(task: number) {
         "湖岸路亚 · 测试示例鱼获";
       form.insertAdjacentHTML(
         "afterbegin",
-        `<div class="notice coral study-error" role="alert"><strong>保存失败，内容已保留</strong><p>本次未保存成功，请重试。</p>${btn("重试保存", "study-retry", "coral", 'type="button"')}</div>`,
+        `<div class="notice coral study-error" role="alert"><strong>保存失败，内容已保留</strong><p>本次连接中断，鱼获还没写入手记。照片、鱼种和尺寸都在，可以直接重试。</p>${btn("重试保存", "study-retry", "coral", 'type="button"')}</div>`,
       );
     }
     const dialog = modalRoot.querySelector<HTMLDialogElement>("dialog");
@@ -481,7 +481,7 @@ function petDetails(p: Pet) {
       p.route === "normal"
         ? "还没选定培养路线"
         : `${TRAITS[p.route].name}研究 ${p.points}/3`;
-  return `<section class="pet-details"><div class="pet-details-head"><div><span class="eyebrow">YOUR COMPANION</span><h2>${esc(p.name)}</h2><p>${SPECIES[p.species].name} · ${sizeGroup(p)} · ${p.source}</p></div><button class="icon-btn" data-action="rename-pet" aria-label="修改伙伴名字">✎</button></div><div class="pet-measure"><strong>${lengthOf(p)}<small> cm</small></strong>${badge(stageOf(p), "gold")}${badge(TRAITS[p.trait].name, "violet")}</div><div class="growth-label"><span>成长 ${p.growth} / 200</span><span>${p.growth < 100 ? "100 解锁竞技" : "已可参加竞技"}</span></div><div class="progress large"><i style="width:${p.growth / 2}%"></i></div><div class="mini-stats"><div><strong>${st.attack}</strong><span>攻击</span></div><div><strong>${st.defense}</strong><span>防御</span></div><div><strong>${st.speed}</strong><span>速度</span></div><div><strong>${st.hp}</strong><span>体力</span></div></div><div class="route-info"><span class="route-dots">${[1, 2, 3].map((i) => `<i class="${p.points >= i ? "filled" : ""}" style="--accent:${TRAITS[p.route].color}"></i>`).join("")}</span><div><strong>${routeInfo}</strong><p>同路线 3 点觉醒，换路线从 1 点开始。${p.growth >= 200 ? ((p.adultCm ?? 0) >= 60 ? "体长已达上限。" : "满级后继续投喂，额外体长 " + (p.adultCm ?? 0) + " / 60 cm。") : ""}</p></div></div><div class="button-row">${btn(`${icon("fish")} 喂养伙伴`, "food-bag", "mint")}${btn("变异研究", "mutations", "indigo")}</div>${p.sourceRecordId && S().records.some((r) => r.id === p.sourceRecordId) ? btn("查看原始鱼获记录", "record-detail", "gold", `data-id="${p.sourceRecordId}"`) : ""}${btn("与水域守卫切磋", "battle-lobby", "coral")}<p class="fineprint">${TRAITS[p.trait].desc} 原始记录尺寸不会被养成改写。</p></section>`;
+  return `<section class="pet-details"><div class="pet-details-head"><div><span class="eyebrow">YOUR COMPANION</span><h2>${esc(p.name)}</h2><p>${SPECIES[p.species].name} · ${sizeGroup(p)} · ${p.source}</p></div><button class="icon-btn" data-action="rename-pet" aria-label="修改伙伴名字">✎</button></div><div class="pet-measure"><strong>${lengthOf(p)}<small> cm</small></strong>${badge(stageOf(p), "gold")}${badge(TRAITS[p.trait].name, "violet")}</div>${p.sourceRecordId && S().records.some((r) => r.id === p.sourceRecordId) ? '<p class="fineprint">上方是养成体长，实拍照片和钓获时的尺寸单独保存。</p>' + btn("查看原始鱼获记录", "record-detail", "gold", `data-id="${p.sourceRecordId}"`) : ""}<div class="growth-label"><span>成长 ${p.growth} / 200</span><span>${p.growth < 100 ? "100 解锁竞技" : "已可参加竞技"}</span></div><div class="progress large"><i style="width:${p.growth / 2}%"></i></div><div class="mini-stats"><div><strong>${st.attack}</strong><span>攻击</span></div><div><strong>${st.defense}</strong><span>防御</span></div><div><strong>${st.speed}</strong><span>速度</span></div><div><strong>${st.hp}</strong><span>体力</span></div></div><div class="route-info"><span class="route-dots">${[1, 2, 3].map((i) => `<i class="${p.points >= i ? "filled" : ""}" style="--accent:${TRAITS[p.route].color}"></i>`).join("")}</span><div><strong>${routeInfo}</strong><p>同路线 3 点觉醒，换路线从 1 点开始。${p.growth >= 200 ? ((p.adultCm ?? 0) >= 60 ? "体长已达上限。" : "满级后继续投喂，额外体长 " + (p.adultCm ?? 0) + " / 60 cm。") : ""}</p></div></div><div class="button-row">${btn(`${icon("fish")} 喂养伙伴`, "food-bag", "mint")}${btn("变异研究", "mutations", "indigo")}</div>${btn("与水域守卫切磋", "battle-lobby", "coral")}<p class="fineprint">${TRAITS[p.trait].desc} 原始记录尺寸不会被养成改写。</p></section>`;
 }
 const tricks = {
   loop: ["绕圈", "正在穿越泡泡圈。"],
@@ -1427,6 +1427,8 @@ document.addEventListener("submit", (e) => {
   e.preventDefault();
   void submitForm(form).catch((error) => {
     toast(error instanceof Error ? error.message : "保存失败");
+    const button = form.querySelector<HTMLButtonElement>("[type=submit]");
+    if (button?.dataset.idleText) button.textContent = button.dataset.idleText;
     form
       .querySelector<HTMLButtonElement>("[type=submit]")
       ?.removeAttribute("disabled");
@@ -1489,6 +1491,10 @@ async function submitForm(form: HTMLFormElement) {
   }
   if (form.id === "record-form") {
     submit?.setAttribute("disabled", "");
+    if (submit) {
+      submit.dataset.idleText = submit.textContent || "保存鱼获记录";
+      submit.textContent = "正在保存…";
+    }
     const old = S().records.find((r) => r.id === form.dataset.id);
     const species = old?.added ? old.species : (val("species") as SpeciesKey);
     const length = old?.added ? old.length : Number(val("length")),

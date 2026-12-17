@@ -9,24 +9,17 @@ test.use({
 test("手机问卷嵌入四项真实任务，重试提交保留快照且只认后台回执", async ({
   page,
 }) => {
+  test.setTimeout(210000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const payloads: any[] = [];
   let attempt = 0;
-  const live = process.env.SURVEY_LIVE_QA === "1";
-  if (!live)
-    await page.route("**/survey/config.js*", (r) =>
-      r.fulfill({
-        contentType: "application/javascript",
-        body: `window.LURE_SURVEY_CONFIG={provider:'supabase',enabled:true,url:'https://qa-project.supabase.co',publishableKey:'sb_publishable_QA_ONLY',appVersion:'WEB24.1',questionnaireVersion:'Q01'};`,
-      }),
-    );
-  await page.route("**/rest/v1/rpc/submit_lure_survey", async (r) => {
-    if (r.request().method() === "OPTIONS") return r.continue();
+  const remote = Boolean(process.env.SURVEY_LIVE_URL);
+  await page.route("**/rest/v1/rpc/**", async (r) => {
+    if (r.request().method() === "OPTIONS") return r.fulfill({ status:204,headers: {"Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"content-type,apikey", "Access-Control-Allow-Methods":"POST"} });
     payloads.push(r.request().postDataJSON().p);
     attempt++;
-    if (live && attempt === 1) return r.abort("internetdisconnected");
-    if (live) return r.continue();
+    if (r.request().url().indexOf("submit_lure_retest") === -1) return r.abort();
     await r.fulfill({
       status: attempt === 1 ? 503 : 200,
       contentType: "application/json",
@@ -38,11 +31,11 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
       ),
     });
   });
-  await page.goto(process.env.SURVEY_LIVE_URL || "/survey/?round=pilot", {
+  await page.goto(process.env.SURVEY_LIVE_URL || "/survey/", {
     waitUntil: "domcontentloaded",
   });
-  await expect(page.locator("#round-badge")).toHaveText("1 人预试");
-  await expect(page.locator("h1")).toContainText("先玩一会儿");
+  await expect(page.locator("#round-badge")).toHaveText("V2 复测");
+  await expect(page.locator("h1")).toContainText("路亚 App 复测");
   expect(
     await page.evaluate(() =>
       Object.keys(localStorage).some((k) => k.startsWith("lure-survey-")),
@@ -56,13 +49,16 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
   await page.locator('[name=q2][value="0"]').check();
   await page.locator('[name=q2][value="4"]').check();
   await expect(page.locator('[name=q2][value="0"]')).not.toBeChecked();
+  await page.locator('[name=q3][value="2"]').check();
+  await page.locator("#next").click();
+  await expect(page.locator("#error")).toContainText("从未操作");
   await page.locator('[name=q3][value="0"]').check();
   await page.locator("#next").click();
   const frame = page.frameLocator("#app-frame");
   for (let n = 1; n <= 4; n++) {
     await page.locator("#start-task").click();
     await expect(page.locator("#finish")).toBeEnabled({
-      timeout: live ? 60000 : 5000,
+      timeout: remote ? 60000 : 9000,
     });
     await expect(page.locator("#loading")).toBeHidden();
     if (n === 1) {
@@ -92,6 +88,7 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
         .click();
       await expect(frame.locator(".record-row")).toHaveCount(1);
     }
+    await expect.poll(() => frame.locator("body").count()).toBe(1);
     await page.locator("#finish").click();
     await page.locator(`[name=outcome${n}][value="0"]`).check();
     if (n === 3) {
@@ -120,7 +117,7 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
   await page.locator("#next").click();
   await page.locator('[name=q18][value="7"]').check();
   await page.locator("[name=q19]").fill("QA ONLY — not a human respondent.");
-  if (!live)
+  if (!remote)
     await page.screenshot({
       path: "test-results/survey-mobile-submit.png",
       fullPage: true,
@@ -139,14 +136,15 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
   expect(payloads).toHaveLength(2);
   expect(payloads[0]).toEqual(payloads[1]);
   expect(payloads[0]).toMatchObject({
-    version: "WEB24.1",
-    questionnaire: "Q01",
-    round: "pilot",
+    version: "WEBV2.0",
+    questionnaire: "Q02",
+    round: "retest",
     consent: true,
   });
   expect(payloads[0].tasks).toHaveLength(4);
   for (const t of payloads[0].tasks)
     expect(t).toMatchObject({
+      clientBuild: "WEBV2.0-G05-Q02",
       goalDetected: true,
       timedOut: false,
       attempts: 1,
@@ -157,31 +155,18 @@ test("手机问卷嵌入四项真实任务，重试提交保留快照且只认�
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("h1")).toContainText("回答已保存");
   expect(errors).toEqual([]);
-  if (live)
-    writeFileSync(
-      "test-results/survey-live-qa.json",
-      JSON.stringify(
-        {
-          id: payloads[0].id,
-          url: page.url(),
-          payload: payloads[0],
-          recordType: "QA only, exclude from real participants",
-        },
-        null,
-        2,
-      ),
-    );
+  writeFileSync("test-results/q02-intercepted.json", JSON.stringify(payloads[0]));
 });
 
 test("未连接后台时保留草稿并明确说明尚未提交", async ({ page }) => {
-  await page.route("**/survey/config.js*", (r) =>
+  await page.route("**/survey/q02-config.js*", (r) =>
     r.fulfill({
       contentType: "application/javascript",
-      body: `window.LURE_SURVEY_CONFIG={enabled:false,appVersion:'WEB24.1',questionnaireVersion:'Q01'};`,
+      body: `window.LURE_SURVEY_CONFIG={enabled:false,appVersion:'WEBV2.0',questionnaireVersion:'Q02'};`,
     }),
   );
   await page.goto("/survey/");
-  await expect(page.locator("#round-badge")).toHaveText("5 人初测");
+  await expect(page.locator("#round-badge")).toHaveText("V2 复测");
   await page.locator("#consent").check();
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((k) =>

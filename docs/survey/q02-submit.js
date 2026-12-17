@@ -9,7 +9,7 @@ export async function submitSurvey(payload) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
   try {
-    const response = await fetch(c.url + "/rest/v1/rpc/submit_lure_survey", {
+    const response = await fetch(c.url + "/rest/v1/rpc/submit_lure_retest", {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: c.publishableKey },
       body: JSON.stringify({ p: payload }),

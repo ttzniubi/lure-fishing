@@ -1,7 +1,6 @@
 const C = window.LURE_SURVEY_CONFIG;
-const params = new URLSearchParams(location.search);
-const round = params.get("round") === "pilot" ? "pilot" : "initial";
-const roundName = round === "pilot" ? "1 人预试" : "5 人初测";
+const round = "retest";
+const roundName = "V2 复测";
 const KEY = `lure-survey-${C.appVersion}-${C.questionnaireVersion}-${round}`;
 const $ = (s) => document.querySelector(s);
 const escape = (s) =>
@@ -157,11 +156,11 @@ function render() {
   } else if (d.step === 0) {
     html =
       heading(
-        "LURE FISHING / PLAYTEST",
-        "先玩一会儿，<br>再聊聊你的体验。",
-        "大约 15–20 分钟。我们想知道 App 哪里让人困惑，不是在考你。",
+        "LURE FISHING / V2 · Q02",
+        "路亚 App 复测，<br>先试玩，再评价。",
+        "约 15–20 分钟。仅邀请未操作过本项目、未参与过设计或测试的新用户，每人填写一次。",
       ) +
-      `<div class="hero"><strong>4 项试玩 · 19 题反馈</strong><small>鱼获记录 → 赛博鱼缸 → 回看照片 → 保存恢复</small></div><p>你将直接操作手机浏览器版 <strong>${C.appVersion}</strong>。每项任务结束后评价难度，最后填写整体感受。预试和初测分别统计，复测会在实际改版后另行安排。</p><div class="notice"><h3>自愿、匿名，可以随时停止</h3><p>不收集真实姓名、电话或你的鱼获照片。只提交问卷回答、匿名编号、任务用时与目标动作、是否重复体验、浏览器语言和屏幕尺寸，用于课程研究。回答由项目负责人在 Supabase 后台查看，参与者之间不可查看。</p></div><p class="fine">试验使用示例照片与独立测试存档。任务计时从界面准备好开始，包括思考和切换到后台的时间，不代表手机性能跑分。若微信内无法打开，建议使用手机自带浏览器。</p><label class="option"><input id="consent" type="checkbox" ${d.consent ? "checked" : ""}><span>我已了解上述说明，自愿参与，并同意匿名汇总本次结果。</span></label>`;
+      `<div class="hero"><strong>4 项试玩 · 19 题反馈</strong><small>鱼获记录 → 赛博鱼缸 → 回看照片 → 保存恢复</small></div><p>你将直接操作手机浏览器版 <strong>${C.clientBuild}</strong>。每项任务结束后评价难度，最后填写整体感受。请独立尝试，遇到困难也可以结束本项。请勿在回答中填写个人信息。</p><div class="notice"><h3>自愿、匿名，可以随时停止</h3><p>不收集真实姓名、电话或你的鱼获照片。只提交问卷回答、匿名编号、任务用时与目标动作、是否重复体验、浏览器语言和屏幕尺寸，用于课程研究。回答由项目负责人在 Supabase 后台查看，参与者之间不可查看。</p></div><p class="fine">试验使用示例照片与独立测试存档。任务计时从界面准备好开始，包括思考和切换到后台的时间，不代表手机性能跑分。若微信内无法打开，建议使用手机自带浏览器。</p><label class="option"><input id="consent" type="checkbox" ${d.consent ? "checked" : ""}><span>我已了解上述说明，自愿参与，并同意匿名汇总本次结果。</span></label>`;
   } else if (d.step === 1) {
     html =
       heading("ABOUT YOU", "先了解一点背景", "不需要填写身份信息。") +
@@ -309,7 +308,7 @@ function render() {
       ) +
       text(
         "q17detail",
-        "请描述具体问题（选填）",
+        "在哪项任务、哪个页面？你点了什么，后来发生了什么？（选填）",
         "哪一项任务 / 哪个位置？你点了什么，实际发生了什么？",
       );
   else if (d.step === 9)
@@ -388,6 +387,8 @@ function validate() {
     return "请先阅读并勾选自愿参与说明；不同意可以直接关闭页面。";
   if (d.step === 1 && !need(["q1", "q2", "q3"]))
     return "请完成三道背景题；不想回答的题可以选择“跳过”。";
+  if (d.step === 1 && !["0", "1"].includes(d.answers.q3))
+    return "谢谢你的时间。这轮仅收集从未操作过本项目的新用户反馈。已操作、参与过设计或测试，或不便确认时，请退出并清除草稿。";
   if (d.step >= 2 && d.step <= 5) {
     const n = d.step - 1;
     if (!d.tasks[n]) return "请先点击“开始本项试玩”，实际体验这项任务。";
@@ -529,9 +530,13 @@ window.addEventListener("message", (e) => {
     return;
   if (m.event === "ready" && active.start === null) {
     clearTimeout(loadingTimer);
+    if (m.build !== C.clientBuild) {
+      active.loadFailed = true;
+      $("#loading-status").textContent = "试玩版本未更新，请刷新问卷或用系统浏览器重试。";
+      return;
+    }
     active.start = performance.now();
-    active.clientBuild =
-      typeof m.build === "string" ? m.build.slice(0, 60) : "WEB24.1-BASE";
+    active.clientBuild = m.build;
     active.startedAt = new Date().toISOString();
     $("#loading").hidden = true;
     $("#finish").disabled = false;
@@ -592,6 +597,10 @@ function finishTask() {
     attempts: d.attempts[n],
     clientBuild: active.clientBuild,
   };
+  if (n === 3) {
+    delete d.answers.originalLength;
+    delete d.answers.originalWeight;
+  }
   delete d.answers[`seq${n}`];
   delete d.answers[`outcome${n}`];
   active = null;
@@ -685,7 +694,7 @@ async function submit() {
           answers: d.answers,
           tasks,
           context: {
-            clientBuild: C.clientBuild || "WEB24.1-BASE",
+            clientBuild: C.clientBuild,
             language: navigator.language,
             viewport: [innerWidth, innerHeight],
             mode: "self-guided",
@@ -698,7 +707,7 @@ async function submit() {
     $("#content")
       .querySelectorAll("input,textarea")
       .forEach((e) => (e.disabled = true));
-    const { submitSurvey } = await import("./submit.js");
+    const { submitSurvey } = await import("./q02-submit.js");
     const result = await submitSurvey(d.submission);
     if (!result?.ok || result.receipt !== d.id)
       throw Error(result?.message || "后台没有返回有效回执");

@@ -105,6 +105,8 @@ const topics = [
 ] as const;
 const tabs = ["最新", "实拍", "文字", "我的"];
 const glyphs = {
+  grid: "M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z",
+  list: "M1 2h3v3H1zm5 0h9v3H6zM1 7h3v3H1zm5 0h9v3H6zM1 12h3v3H1zm5 0h9v3H6z",
   add: "M7 2h2v5h5v2H9v5H7V9H2V7h5z",
   message:
     "M2 2h12v1h1v9h-1v1H7v1H5v1H3v-2H2v-1H1V3h1zm1 2v7h2v1l2-1h6V4zM5 7h1v2H5zm3 0h1v2H8zm3 0h1v2h-1z",
@@ -171,6 +173,7 @@ export function mountClub(
  <aside class="pier-side"><div class="pier-side-head"><h2><i></i>话题码头</h2><span>TOPICS</span><button data-cycle aria-label="切换话题">换一组 ${pixel("refresh")}</button></div><div class="pier-reel">${gearTips}</div></aside>
  <section class="pier-main" aria-label="钓友动态">
  <div class="pier-filters">${tabs.map((name, i) => `<button data-tab="${i}" aria-pressed="${i === 0}">${name}</button>`).join("")}<button data-refresh aria-label="刷新动态" title="刷新动态">${pixel("refresh")}</button></div>
+ <div class="pier-views" hidden><strong>实拍相册</strong><button data-view="grid" aria-pressed="true">${pixel("grid")}照片墙</button><button data-view="list" aria-pressed="false">${pixel("list")}列表</button></div>
  <div class="club-feed"></div><div class="club-state" role="status" aria-live="polite"></div><button class="pixel-btn indigo wide" data-more hidden>加载更多</button>
  </section>
  </div>
@@ -208,6 +211,7 @@ export function mountClub(
     converting = false,
     posting = false,
     filter = 0,
+    album = true,
     tag = -1,
     items: Entry[] = [],
     hasMore = false;
@@ -244,7 +248,7 @@ export function mountClub(
   };
   function content(p: Entry, reply = false) {
     const pic = p.photo?.startsWith("data:image/jpeg;base64,")
-      ? `<button class="club-image" aria-label="放大鱼获"><img loading="lazy" src="${esc(p.photo)}" alt="钓友分享的实拍鱼获"><span>${pixel("expand")}</span></button>`
+      ? `<button class="club-image" aria-label="放大鱼获"><img loading="lazy" src="${esc(p.photo)}" alt="钓友分享的实拍鱼获"><span>${pixel("expand")}</span><b class="pier-caption"><i>${esc(p.nickname)}</i><small>${pixel("message")}<em>${p.count ?? 0}</em></small></b></button>`
       : "";
     const topic = topics.find((t) => p.body.startsWith("#" + t.tag + " "));
     const text = topic
@@ -257,7 +261,7 @@ export function mountClub(
   ${
     reply
       ? ""
-      : `<div class="pier-foot"><span>${pic ? "实拍鱼获" : "钓友交流"}</span><button data-discuss aria-expanded="false">${pixel("message")}<span>讨论 · ${p.count ?? 0}</span></button></div>
+      : `<div class="pier-foot"><span>${pic ? "图片动态" : "钓友交流"}</span>${pic ? "<button data-to-grid>← 照片墙</button>" : ""}<button data-discuss aria-expanded="false">${pixel("message")}<span>讨论 · ${p.count ?? 0}</span></button></div>
   <div class="club-thread" hidden><div class="club-comments"></div><form><textarea required maxlength="500" rows="2" name="comment" aria-label="公开回复" placeholder="一起聊聊吧"></textarea><div><small>以「${esc(nick.value.trim() || s.profile.name)}」公开回复</small><button type="submit" class="pixel-btn mint">发表回复</button></div></form></div>`
   }
   </article>`;
@@ -276,6 +280,27 @@ export function mountClub(
     <h3>${words}</h3>
     ${hasMore ? "" : `<button class="pier-start" data-compose>${pixel("add")} ${filter === 1 ? "晒鱼获" : filter === 2 ? "聊钓法" : "发一条动态"}</button>`}</div>`;
   }
+  function showAlbum() {
+    const grid = filter === 1 && album;
+    const tools = el(".pier-views");
+    tools.hidden = filter !== 1 || !items.some((p) => p.photo);
+    tools
+      .querySelector("[data-view=grid]")!
+      .setAttribute("aria-pressed", String(album));
+    tools
+      .querySelector("[data-view=list]")!
+      .setAttribute("aria-pressed", String(!album));
+    feed.classList.toggle("pier-mosaic", grid);
+    feed.classList.toggle("pier-photo-list", filter === 1 && !grid);
+    feed.querySelectorAll<HTMLButtonElement>(".club-image").forEach((pic) => {
+      pic.setAttribute(
+        "aria-label",
+        grid
+          ? "查看原帖 · " + pic.querySelector(".pier-caption i")!.textContent
+          : "放大鱼获",
+      );
+    });
+  }
   function show() {
     root
       .querySelectorAll<HTMLElement>("[data-tab]")
@@ -291,6 +316,7 @@ export function mountClub(
       (post as HTMLElement).hidden = !keep;
       if (keep) visible++;
     }
+    showAlbum();
     more.hidden = !hasMore;
     more.textContent = filter ? "查看更多动态" : "加载更多";
     if (refresh.disabled) return;
@@ -340,6 +366,8 @@ export function mountClub(
       area.innerHTML =
         replies.items.map((p) => content(p, true)).join("") ||
         "<small>还没有回复，来聊两句吧。</small>";
+      const marker = post.querySelector(".pier-caption em");
+      if (marker) marker.textContent = String(replies.items.length);
       post.querySelector("[data-discuss] span")!.textContent =
         "讨论 · " + replies.items.length;
     } catch (e) {
@@ -389,7 +417,20 @@ export function mountClub(
     const d = control.dataset,
       post = control.closest<HTMLElement>(".club-post")!;
     try {
-      if (control.classList.contains("club-image")) {
+      if ("view" in d) {
+        album = d.view === "grid";
+        showAlbum();
+      } else if (
+        "toGrid" in d ||
+        (control.classList.contains("club-image") && filter === 1 && album)
+      ) {
+        album = "toGrid" in d;
+        showAlbum();
+        post.scrollIntoView({ block: album ? "center" : "start" });
+        post
+          .querySelector<HTMLButtonElement>(".club-image")
+          ?.focus({ preventScroll: true });
+      } else if (control.classList.contains("club-image")) {
         const dialog = document.createElement("dialog");
         dialog.className = "club-lightbox";
         const pic = control

@@ -223,6 +223,19 @@ test("话题切换与暂存草稿、四类动态和大图，均使用隔离数�
   await page.getByText("关闭大图").tap();
   for (const i of [1, 2, 3, 0]) {
     await page.locator('[data-tab="' + i + '"]').tap();
+    if (i === 1) {
+      const image = page.locator(".club-image");
+      await expect(page.locator(".pier-mosaic")).toBeVisible();
+      await image.tap();
+      await expect(page.locator(".pier-photo-list")).toBeVisible();
+      await expect(page.locator("[data-discuss]:visible")).toHaveCount(1);
+      await image.tap();
+      await page.getByText("关闭大图").tap();
+      await page.locator("[data-to-grid]").tap();
+      await expect(page.locator(".pier-mosaic")).toBeVisible();
+      await page.locator("[data-view=list]").tap();
+      await expect(page.locator(".pier-photo-list")).toBeVisible();
+    }
     const shown = page.locator(".club-post:visible");
     await expect(shown).toHaveCount(i ? 1 : 2);
     if (i)

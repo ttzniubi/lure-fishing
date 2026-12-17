@@ -4654,3 +4654,5 @@ h1,h2,h3{letter-spacing:.01em;} .pixel-btn{font-weight:700;line-height:1.5;min-h
 #account-screen button:before,#account-screen button:after{display:none!important;}
 #show-password{flex:0 0 58px;white-space:nowrap;padding:8px 0;}
 #account-screen input{background-image:none!important;}
+
+body:has(#account-screen) #toast{display:none!important;}

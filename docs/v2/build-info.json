@@ -1,0 +1,24 @@
+{
+  "version": "V2.0-G01",
+  "clientBuild": "WEBV2.0-G01",
+  "generatedAt": "2026-12-17T09:49:58.952772+00:00",
+  "sourceBranch": "codex/lure-v2-gameplay",
+  "baselineCommit": "23603e75acce4ce81f78ad1c1e67da48b7693b09",
+  "offlineManifestSha256": "60c381b299a5382273a0b10fbdd429a48e9996c03a510052256c34135a6302da",
+  "species": 10,
+  "rods": 8,
+  "maps": 8,
+  "surveyEnabled": false,
+  "checks": {
+    "unitTestsPassed": 21,
+    "previousFullBrowserSuitePassed": 16,
+    "finalTargetedBrowserSuite": {
+      "startTime": "2026-12-17T09:48:33.274Z",
+      "duration": 49206.668,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  }
+}

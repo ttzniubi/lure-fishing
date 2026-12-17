@@ -1,7 +1,7 @@
 {
   "version": "V2.0-G05",
   "clientBuild": "WEBV2.0-G05-Q02",
-  "generatedAt": "2026-12-17T18:40:57.074Z",
+  "generatedAt": "2026-12-17T18:56:15.248Z",
   "sourceBranch": "codex/lure-v2-gameplay",
   "baselineCommit": "23603e75acce4ce81f78ad1c1e67da48b7693b09",
   "offlineManifestSha256": "11ad28c9a874497d098cdc1a28c40d701db7c5147fad15060258ac6568e747e1",
@@ -14,7 +14,7 @@
   "atlasViews": 1,
   "surveyEnabled": true,
   "sceneBytes": 1780420,
-  "offlineFileBytes": 5147162,
+  "offlineFileBytes": 5147349,
   "previousOfflineFileBytes": 5146288,
   "checks": {
     "targetedBrowserSuite": {

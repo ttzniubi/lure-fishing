@@ -22,12 +22,16 @@ jobs:
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+      - name: Enable KVM access
+        run: |
+          sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 29
+          api-level: 35
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-boot-timeout: 180
           script: |
             adb install android/app/build/outputs/apk/release/app-release.apk
             adb shell am start -n cn.lurefishing.app/.MainActivity

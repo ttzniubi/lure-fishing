@@ -1,3 +1,4 @@
+import {accountEntry,startAccount} from "./auth";
 import { mountClub } from "./club";
 import { mountRoom } from "./room";
 import "./room.css";
@@ -1027,7 +1028,7 @@ function speciesDetail(k: SpeciesKey) {
 }
 function profilePage() {
   const s = S();
-  return `${heading("THIS IS YOUR WATER STORY", "我的水边档案", "本机角色、任务进度和存档，都在这里。")}<div class="profile-layout"><section class="profile-card">${icon("user")}<span class="eyebrow">LURE FISHING CLUB</span><h2>${esc(s.profile.name)}</h2><p>第 ${Math.max(1, Math.floor((Date.now() - s.profile.created) / 86400000) + 1)} 天的水边生活</p><div class="profile-score"><strong>${fmt(s.coins)}</strong><span>共同金币</span></div>${btn("修改昵称", "rename-profile", "indigo")}<div class="profile-data"><span>总抛投 <b>${s.stats.casts}</b></span><span>总钓获 <b>${s.stats.catches}</b></span><span>总喂养 <b>${s.stats.feeds}</b></span><span>竞技胜场 <b>${s.stats.wins}</b></span></div></section><div><section>${sectionHead("SMALL STEPS. BIG STORIES.", "水边成长任务")}<div class="mission-list">${MISSIONS.map(
+  return `${accountEntry()}${heading("THIS IS YOUR WATER STORY", "我的水边档案", "本机角色、任务进度和存档，都在这里。")}<div class="profile-layout"><section class="profile-card">${icon("user")}<span class="eyebrow">LURE FISHING CLUB</span><h2>${esc(s.profile.name)}</h2><p>第 ${Math.max(1, Math.floor((Date.now() - s.profile.created) / 86400000) + 1)} 天的水边生活</p><div class="profile-score"><strong>${fmt(s.coins)}</strong><span>共同金币</span></div>${btn("修改昵称", "rename-profile", "indigo")}<div class="profile-data"><span>总抛投 <b>${s.stats.casts}</b></span><span>总钓获 <b>${s.stats.catches}</b></span><span>总喂养 <b>${s.stats.feeds}</b></span><span>竞技胜场 <b>${s.stats.wins}</b></span></div></section><div><section>${sectionHead("SMALL STEPS. BIG STORIES.", "水边成长任务")}<div class="mission-list">${MISSIONS.map(
     (m) => {
       const progress = m.progress(s),
         done = s.stats.missions.includes(m.key);
@@ -1644,3 +1645,6 @@ if ("serviceWorker" in navigator && import.meta.env.PROD && !IS_STUDY) {
   if (document.readyState === "complete") registerOffline();
   else window.addEventListener("load", registerOffline, { once: true });
 }
+
+window.addEventListener("lure-account-change",()=>render());
+if(!IS_STUDY) startAccount();

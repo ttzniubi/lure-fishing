@@ -4637,3 +4637,16 @@ legend {
 .survey-embedded .study-return {
   display: none !important;
 }
+
+/* Readable Chinese body with pixel illustration retained. */
+body,input,select,textarea,button,p,.fineprint,.pixel-btn,nav,.gear-copy {font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif!important;}
+body{font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;}
+input,select,textarea{font-size:16px!important;} .fineprint{font-size:13px!important;color:#c3d2dc!important;}
+h1,h2,h3{letter-spacing:.01em;} .pixel-btn{font-weight:700;line-height:1.5;min-height:46px;}
+#account-screen{position:fixed;inset:0;z-index:10000;background:#09191f;display:grid;grid-template-columns:1fr 1fr;overflow-y:auto;color:#f0f5ee;}
+.account-art{background:radial-gradient(ellipse at 30% 30%,#194e4a,#07181d);padding:6vw;display:flex;flex-direction:column;justify-content:center;}
+.account-art img{width:200px;max-width:60%;border-radius:40px;margin-bottom:30px;} .account-art span,.account-eyebrow{color:#7adcc1;font:12px monospace;letter-spacing:3px;}.account-art h1{font-size:46px;line-height:1.4;}
+.account-panel{position:relative;align-self:center;padding:64px;max-width:600px;width:100%;margin:auto;box-sizing:border-box;}
+.account-panel h2{font-size:30px;margin:20px 0 10px;}.account-panel p{color:#bccdce;}.account-panel label{display:block;margin:20px 0;color:#d4e4e3;}.account-panel input{width:100%;box-sizing:border-box;margin-top:9px;background:#132e36;border:1px solid #3a5a61;color:#fff;padding:15px;border-radius:8px;outline-offset:4px;}
+.password-line{display:flex;align-items:center;gap:12px;}.password-line input{min-width:0;}.password-line button,.account-text,.account-close{background:none;border:0;color:#99dac8;padding:12px;cursor:pointer;}.account-close{position:absolute;right:20px;top:12px;font-size:32px;}.account-panel .pixel-btn{width:100%;background:#83d4b8;color:#10272b;}.account-text{display:block;margin:14px auto;}.account-panel small{display:block;line-height:1.7;color:#96adb4;font-size:12px;}.account-error{min-height:28px;color:#ffd191!important;font-size:14px;}
+@media(max-width:650px){#account-screen{display:block}.account-art{padding:25px 25px 15px;min-height:180px;position:relative}.account-art img{position:absolute;right:25px;top:32px;width:100px;border-radius:24px}.account-art h1{font-size:27px;max-width:70%;margin:18px 0}.account-art span{font-size:9px}.account-panel{padding:32px 26px}.account-panel h2{font-size:27px;margin-top:14px}}

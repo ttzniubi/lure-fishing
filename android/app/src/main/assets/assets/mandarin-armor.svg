@@ -1,0 +1,33 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="128" height="80" viewBox="0 0 128 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Frame">
+<path id="Vector" d="M20 38H30V24H44V18H78V24H92V30H108V38H116V52H102V60H84V68H48V62H32V54H22V60H10V30H18V34H20V38Z" fill="#A2B9C3" stroke-width="4" stroke="#101B32"/>
+<path id="Vector_2" d="M34 44H94V50H106V54H82V60H48V56H34V44Z" fill="#FFE7A5"/>
+<path id="Vector_3" d="M32 32H80V36H94V40H50V44H30L32 32Z" fill="#A66B3B"/>
+<path id="Vector_4" d="M40 28V12H46V18H52V10H58V18H64V12H70V24L40 28ZM52 58V72H62V66H76V60L52 58Z" fill="#A66B3B" stroke-width="2" stroke="#101B32"/>
+<path id="Vector_5" d="M42 38H38V40H42V38Z" fill="#A2B9C3"/>
+<path id="Vector_6" d="M52 38H48V40H52V38Z" fill="#FFE7A5"/>
+<path id="Vector_7" d="M62 38H58V40H62V38Z" fill="#A2B9C3"/>
+<path id="Vector_8" d="M72 38H68V40H72V38Z" fill="#FFE7A5"/>
+<path id="Vector_9" d="M82 38H78V40H82V38Z" fill="#A2B9C3"/>
+<path id="Vector_10" d="M42 46H38V48H42V46Z" fill="#FFE7A5"/>
+<path id="Vector_11" d="M52 46H48V48H52V46Z" fill="#A2B9C3"/>
+<path id="Vector_12" d="M62 46H58V48H62V46Z" fill="#FFE7A5"/>
+<path id="Vector_13" d="M72 46H68V48H72V46Z" fill="#A2B9C3"/>
+<path id="Vector_14" d="M82 46H78V48H82V46Z" fill="#FFE7A5"/>
+<path id="Vector_15" d="M48 28H42V34H48V28Z" fill="#A66B3B"/>
+<path id="Vector_16" d="M64 26H58V32H64V26Z" fill="#A66B3B"/>
+<path id="Vector_17" d="M78 34H72V40H78V34Z" fill="#A66B3B"/>
+<path id="Vector_18" d="M54 48H48V54H54V48Z" fill="#A66B3B"/>
+<path id="Vector_19" d="M70 46H64V52H70V46Z" fill="#A66B3B"/>
+<path id="Vector_20" d="M84 52H78V58H84V52Z" fill="#A66B3B"/>
+<path id="Vector_21" d="M40 40H34V46H40V40Z" fill="#A66B3B"/>
+<path id="Vector_22" d="M108 32H98V42H108V32Z" fill="#101B32"/>
+<path id="Vector_23" d="M104 32H100V36H104V32Z" fill="#FFF0C4"/>
+<path id="Vector_24" d="M88 38H86V52H88V38Z" fill="#A66B3B"/>
+<path id="Vector_25" d="M116 46H108V48H116V46Z" fill="#101B32"/>
+<path id="Vector_26" d="M38 30H48V48H44V54H38V30Z" fill="#E8DB91" stroke-width="2" stroke="#101B32"/>
+<path id="Vector_27" d="M50 30H60V48H56V54H50V30Z" fill="#E8DB91" stroke-width="2" stroke="#101B32"/>
+<path id="Vector_28" d="M62 30H72V48H68V54H62V30Z" fill="#E8DB91" stroke-width="2" stroke="#101B32"/>
+<path id="Vector_29" d="M74 30H84V48H80V54H74V30Z" fill="#E8DB91" stroke-width="2" stroke="#101B32"/>
+</g>
+</svg>

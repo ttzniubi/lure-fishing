@@ -4,7 +4,7 @@ export default defineConfig({
   timeout: 45000,
   workers: 1,
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: "http://127.0.0.1:4184",
     headless: true,
     launchOptions: {
       executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -17,8 +17,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run preview -- --port 4173",
-    url: "http://127.0.0.1:4173",
+    command:
+      "node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4184",
+    url: "http://127.0.0.1:4184",
     reuseExistingServer: true,
   },
   reporter: [["list"], ["html", { open: "never" }]],

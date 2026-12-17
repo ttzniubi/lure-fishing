@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 const read = (page: Page) =>
   page.evaluate(() =>
-    JSON.parse(localStorage.getItem("lure-fishing-save-v1")!),
+    JSON.parse(localStorage.getItem("lure-fishing-save-v2")!),
   );
 async function onboard(page: Page) {
   await page.goto("/");
@@ -32,9 +32,13 @@ test("手机养成、变异、地图、装备、刷新和全屏", async ({ page 
       .filter({ hasText: "赤焰磷虾" })
       .getByRole("button", { name: "喂一份" })
       .click();
+    await page.waitForFunction(
+      () => !JSON.parse(localStorage.getItem("lure-fishing-save-v2")!).meal,
+    );
+    if (i < 2)
+      await page.getByRole("button", { name: "喂它一点好吃的" }).click();
   }
   expect((await read(page)).pets[0].trait).toBe("flame");
-  await page.getByRole("button", { name: "关闭", exact: true }).click();
   await page.locator(".mobile-nav").getByRole("link", { name: "鱼缸" }).click();
   await expect(
     page.getByRole("heading", { name: "我的赛博鱼缸" }),
@@ -154,15 +158,19 @@ test("照片记录、修改、入缸、导出和导入", async ({ page }) => {
   expect((await read(page)).records[0].added).toBe(true);
 });
 test("真实养成为成鱼，自动对战结算仅一次", async ({ page }) => {
+  test.setTimeout(90000);
   await onboard(page);
-  await page.getByRole("button", { name: "喂它一点好吃的" }).click();
-  for (let i = 0; i < 5; i++)
+  for (let i = 0; i < 5; i++) {
+    await page.getByRole("button", { name: "喂它一点好吃的" }).click();
     await page
       .locator(".food-card")
       .filter({ hasText: "成长颗粒" })
       .getByRole("button", { name: "喂一份" })
       .click();
-  await page.getByRole("button", { name: "关闭", exact: true }).click();
+    await page.waitForFunction(
+      () => !JSON.parse(localStorage.getItem("lure-fishing-save-v2")!).meal,
+    );
+  }
   await page.getByRole("button", { name: "水域竞技" }).click();
   await page.getByRole("button", { name: "进入竞技 · 自动开战" }).click();
   await expect(page.locator("#battle-canvas canvas")).toBeVisible();

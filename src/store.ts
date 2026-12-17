@@ -1,7 +1,7 @@
-import { validateState, type State } from "./domain";
+import { validateState, finishMeal, type State } from "./domain";
 export const SAVE_KEY = new URLSearchParams(location.search).has("study")
-  ? "lure-fishing-study-web241"
-  : "lure-fishing-save-v1";
+  ? "lure-fishing-study-v2-g01"
+  : "lure-fishing-save-v2";
 export class SaveStore {
   state: State | null = null;
   error = "";
@@ -11,6 +11,18 @@ export class SaveStore {
       const raw = localStorage.getItem(SAVE_KEY);
       this.lastRaw = raw;
       if (raw) this.state = validateState(JSON.parse(raw));
+      else if (!new URLSearchParams(location.search).has("study")) {
+        const legacy = localStorage.getItem("lure-fishing-save-v1");
+        if (legacy) this.replace(validateState(JSON.parse(legacy)));
+      }
+      if (this.state?.meal) {
+        const next =
+          typeof structuredClone === "function"
+            ? structuredClone(this.state)
+            : JSON.parse(JSON.stringify(this.state));
+        finishMeal(next, next.meal!.id);
+        this.replace(next);
+      }
     } catch {
       this.error =
         "存档读取失败。原数据已保留，请先导出原始存档，或导入之前的备份。";
@@ -60,7 +72,7 @@ function database() {
     const timeout = setTimeout(fail, 10000);
     let request: IDBOpenDBRequest;
     try {
-      request = indexedDB.open("lure-fishing-photos", 1);
+      request = indexedDB.open("lure-fishing-photos-v2", 1);
     } catch {
       fail();
       return;
@@ -93,11 +105,38 @@ export async function savePhoto(key: string, blob: Blob) {
 }
 export async function getPhoto(key: string) {
   const db = await database();
-  return new Promise<Blob | undefined>((resolve, reject) => {
+  const photo = await new Promise<Blob | undefined>((resolve, reject) => {
     const r = db.transaction("photos").objectStore("photos").get(key);
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(Error("照片读取失败"));
   });
+  if (photo) return photo;
+  // Lazy copy a referenced V1 photo. Deleting or replacing it in V2 never
+  // touches the old database, even when both versions share an origin.
+  const legacy = await new Promise<Blob | undefined>((resolve) => {
+    const request = indexedDB.open("lure-fishing-photos", 1);
+    request.onupgradeneeded = () => request.transaction?.abort();
+    request.onerror = () => resolve(undefined);
+    request.onsuccess = () => {
+      const old = request.result;
+      if (!old.objectStoreNames.contains("photos")) {
+        old.close();
+        resolve(undefined);
+        return;
+      }
+      const r = old.transaction("photos").objectStore("photos").get(key);
+      r.onsuccess = () => {
+        old.close();
+        resolve(r.result);
+      };
+      r.onerror = () => {
+        old.close();
+        resolve(undefined);
+      };
+    };
+  });
+  if (legacy) await savePhoto(key, legacy);
+  return legacy;
 }
 export async function deletePhoto(key: string) {
   const db = await database();

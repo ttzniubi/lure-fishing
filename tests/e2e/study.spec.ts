@@ -18,12 +18,12 @@ test("匿名手机试玩与四个独立评估任务，不依赖 Figma 或账号"
   await page.getByRole("button", { name: "免登录，直接试玩" }).click();
   await expect(page.locator("#game-canvas canvas")).toBeVisible();
   const playSave = await page.evaluate(() =>
-    localStorage.getItem("lure-fishing-save-v1"),
+    localStorage.getItem("lure-fishing-save-v2"),
   );
 
   const read = () =>
     page.evaluate(() =>
-      JSON.parse(localStorage.getItem("lure-fishing-study-web241")!),
+      JSON.parse(localStorage.getItem("lure-fishing-study-v2-g01")!),
     );
   const launch = async (number: number) => {
     await page.goto("/?study=1#/study");
@@ -109,7 +109,7 @@ test("匿名手机试玩与四个独立评估任务，不依赖 Figma 或账号"
     1280,
   );
   expect(
-    await page.evaluate(() => localStorage.getItem("lure-fishing-save-v1")),
+    await page.evaluate(() => localStorage.getItem("lure-fishing-save-v2")),
   ).toBe(playSave);
   expect(
     await page.evaluate(

@@ -15,6 +15,7 @@ import {
   type GearKey,
   type GearSlot,
 } from "./data";
+import { RODS, RARITY } from "./v2-data";
 export interface Pet {
   id: string;
   species: SpeciesKey;
@@ -85,6 +86,11 @@ export interface State {
   activeMap: MapKey;
   gear: GearKey[];
   equipped: Record<GearSlot, GearKey>;
+  brokenRods: GearKey[];
+  meal?: { id: string; food: FoodKey; selected: string };
+  collection: Partial<
+    Record<SpeciesKey, { ids: string[]; best: number; traits: TraitKey[] }>
+  >;
   records: CatchRecord[];
   spots: Spot[];
   battles: Battle[];
@@ -160,6 +166,8 @@ export function initialState(
     activeMap: "reed",
     gear: ["rod", "spinning", "minnow"],
     equipped: { rod: "rod", reel: "spinning", lure: "minnow" },
+    brokenRods: [],
+    collection: {},
     records: [],
     spots: [],
     battles: [],
@@ -172,6 +180,7 @@ export function gearBonus(s: State) {
   return Object.values(s.equipped).reduce(
     (a, k) => {
       let g = GEAR[k];
+      if (s.brokenRods?.includes(k)) return a;
       return {
         control: a.control + g.control,
         attack: a.attack + g.attack,
@@ -208,17 +217,29 @@ export function feed(s: State, petId: string, food: FoodKey, now = Date.now()) {
   if (s.food[food] < 1) throw Error("鱼食用完了，先补充一份");
   const f = FOODS[food];
   s.food[food]--;
+  s.stats.feeds++;
+  return nourish(s, p, food, 1, now);
+}
+function nourish(s: State, p: Pet, food: FoodKey, share: number, now: number) {
+  const f = FOODS[food];
   const before = p.trait;
   p.growth = Math.min(
     200,
-    p.growth +
-      f.growth +
-      gearBonus(s).growth +
-      (s.activeMap === "reed" ? 2 : 0),
+    round1(
+      p.growth +
+        (f.growth +
+          gearBonus(s).growth +
+          (s.activeMap === "reed"
+            ? 2
+            : ["stream", "marsh"].includes(s.activeMap)
+              ? 1
+              : 0)) *
+          share,
+    ),
   );
   p.fed++;
   p.lastFed = now;
-  s.stats.feeds++;
+  if (share < 0.25) return `${p.name}吃到了一点口粮`;
   if (f.trait === "prism") {
     if (p.route !== "normal") p.points = Math.min(3, p.points + 2);
   } else if (f.trait !== "normal") {
@@ -232,6 +253,59 @@ export function feed(s: State, petId: string, food: FoodKey, now = Date.now()) {
   return before !== p.trait
     ? `觉醒成功！${p.name}获得了「${TRAITS[p.trait].name}」`
     : `${p.name}吃饱了，体长 ${lengthOf(p)} cm`;
+}
+export function beginMeal(s: State, food: FoodKey) {
+  if (s.meal) throw Error("上一份鱼食还没吃完，稍等一下");
+  if (s.food[food] < 1) throw Error("鱼食用完了，先补充一份");
+  s.food[food]--;
+  s.meal = { id: id(), food, selected: s.selected };
+  return s.meal.id;
+}
+export function finishMeal(s: State, mealId: string, eaters: string[] = []) {
+  const meal = s.meal;
+  if (!meal || meal.id !== mealId) return null;
+  const portions = eaters
+    .slice(0, 12)
+    .filter((id) => s.pets.some((p) => p.id === id));
+  while (portions.length < 12) portions.push(meal.selected);
+  const counts = new Map<string, number>();
+  portions.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
+  const results: string[] = [];
+  for (const [petId, count] of counts) {
+    const p = s.pets.find((p) => p.id === petId)!;
+    nourish(s, p, meal.food, count / 12, Date.now());
+    results.push(`${p.name} ×${count}`);
+  }
+  s.stats.feeds++;
+  delete s.meal;
+  return `投喂完成：${results.join("、")}。成长按吃到的颗粒分配；吃到至少3粒可推进变异。`;
+}
+export const rodReady = (s: State) => !s.brokenRods.includes(s.equipped.rod);
+export function settleFishing(
+  s: State,
+  castId: string,
+  success: boolean,
+  species: SpeciesKey,
+  length: number,
+  overload: boolean,
+) {
+  if (s.settledCasts.includes(castId)) return { catch: null, broken: false };
+  const rod = s.equipped.rod;
+  const broken = !success && overload && length > (RODS[rod]?.capacity ?? 999);
+  const result = settleCast(s, castId, success, species, length);
+  if (broken && !s.brokenRods.includes(rod)) s.brokenRods.push(rod);
+  return { catch: result, broken };
+}
+export function salvageRod(s: State) {
+  if (
+    s.coins >= 20 ||
+    s.gear.some((k) => GEAR[k].slot === "rod" && !s.brokenRods.includes(k))
+  )
+    throw Error("可以补购入门竿，或换用已拥有的完好鱼竿");
+  s.coins = 0;
+  if (!s.gear.includes("rod")) s.gear.push("rod");
+  s.brokenRods = s.brokenRods.filter((k) => k !== "rod");
+  s.equipped.rod = "rod";
 }
 export function buyFood(s: State, k: FoodKey, count = 1) {
   if (!Number.isInteger(count) || count < 1 || count > 99)
@@ -249,10 +323,12 @@ export function unlockMap(s: State, k: MapKey) {
 }
 export function buyEquip(s: State, k: GearKey) {
   const g = GEAR[k];
-  if (!s.gear.includes(k)) {
-    if (s.coins < g.price) throw Error("金币不足");
-    s.coins -= g.price;
-    s.gear.push(k);
+  if (!s.gear.includes(k) || s.brokenRods.includes(k)) {
+    const cost = s.brokenRods.includes(k) ? RODS[k]!.replace : g.price;
+    if (s.coins < cost) throw Error("金币不足");
+    s.coins -= cost;
+    if (!s.gear.includes(k)) s.gear.push(k);
+    s.brokenRods = s.brokenRods.filter((v) => v !== k);
   }
   s.equipped[g.slot] = k;
 }
@@ -303,9 +379,16 @@ export function settleCast(
 }
 export function rollCatch(map: MapKey, rng = Math.random) {
   const pool = MAPS[map].species;
-  const species = pool[
-    Math.min(pool.length - 1, Math.floor(rng() * pool.length))
-  ] as SpeciesKey;
+  const weights = pool.map((k) => [0, 5, 3, 2, 1][RARITY[k].stars]);
+  let draw = rng() * weights.reduce((a, b) => a + b, 0);
+  let species: SpeciesKey = pool[pool.length - 1];
+  for (let i = 0; i < pool.length; i++) {
+    draw -= weights[i];
+    if (draw < 0) {
+      species = pool[i];
+      break;
+    }
+  }
   return {
     species,
     length: round1(SPECIES[species].base * (0.5 + rng() * 0.85)),
@@ -530,7 +613,7 @@ export function validateState(input: unknown): State {
     food: Object.fromEntries(
       foodKeys.map((k) => [k, int(o.food?.[k], 0, 99999)]),
     ) as Record<FoodKey, number>,
-    maps: arr(o.maps, 6).map((k) => key(k, mapKeys)),
+    maps: arr(o.maps, mapKeys.length).map((k) => key(k, mapKeys)),
     activeMap: key(o.activeMap, mapKeys),
     gear: arr(o.gear, gearKeys.length).map((k) => key(k, gearKeys)),
     equipped: {
@@ -538,6 +621,32 @@ export function validateState(input: unknown): State {
       reel: key(o.equipped?.reel, gearKeys),
       lure: key(o.equipped?.lure, gearKeys),
     },
+    brokenRods: arr(o.brokenRods ?? [], gearKeys.length).map((k) =>
+      key(k, gearKeys),
+    ),
+    collection: Object.fromEntries(
+      Object.entries(o.collection ?? {}).map(([k, v]) => {
+        key(k, speciesKeys);
+        const entry = v as any;
+        return [
+          k,
+          {
+            ids: arr(entry.ids).map((v) => str(v, 100)),
+            best: num(entry.best, 1, 300),
+            traits: arr(entry.traits, tk.length).map((t) => key(t, tk)),
+          },
+        ];
+      }),
+    ),
+    ...(o.meal
+      ? {
+          meal: {
+            id: str(o.meal.id, 100),
+            food: key(o.meal.food, foodKeys),
+            selected: str(o.meal.selected, 100),
+          },
+        }
+      : {}),
     records: arr(o.records).map((r: any) => ({
       id: str(r.id, 100),
       species: key(r.species, speciesKeys),
@@ -613,6 +722,26 @@ export function validateState(input: unknown): State {
       GEAR[s.equipped[slot]].slot !== slot
     )
       fail();
+  if (
+    s.brokenRods.some((k) => GEAR[k].slot !== "rod" || !s.gear.includes(k)) ||
+    new Set(s.brokenRods).size !== s.brokenRods.length
+  )
+    fail();
+  if (s.meal && !s.pets.some((p) => p.id === s.meal!.selected)) fail();
+  for (const r of s.records) {
+    const entry = (s.collection[r.species] ??= {
+      ids: [],
+      best: r.length,
+      traits: [],
+    });
+    if (!entry.ids.includes(r.id)) entry.ids.push(r.id);
+    entry.best = Math.max(entry.best, r.length);
+  }
+  for (const p of s.pets) {
+    const entry = s.collection[p.species];
+    if (entry && p.trait !== "normal" && !entry.traits.includes(p.trait))
+      entry.traits.push(p.trait);
+  }
   for (const list of [s.pets, s.records, s.spots, s.battles])
     if (new Set(list.map((v) => v.id)).size !== list.length) fail();
   if (

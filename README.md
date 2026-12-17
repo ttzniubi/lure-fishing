@@ -1,5 +1,9 @@
 # LURE FISHING 像素水域
 
+本分支是课程V2游戏改版，标识 **V2.0-G01 / WEBV2.0-G01**。V2玩法、独立存档、开发和检查记录见 [V2-GAMEPLAY.md](V2-GAMEPLAY.md)。V2预览地址为 <https://ttzniubi.github.io/lure-fishing/v2/>；原初测站点保留。
+
+下文为原WEB24.1初测版本说明，供追溯。V2不能使用这些旧版标识收集复测数据，本分支的问卷提交配置已关闭。
+
 手机浏览器可玩的路亚 App，包含拍照记录、赛博鱼缸、鱼食与变异养成、像素钓场、地图、装备墙和单机自动对战。无需 Figma 或账户登录。网页版标识为 WEB24.1，与 Figma V2.4 的界面和实现存在差异。
 
 ## GitHub Pages

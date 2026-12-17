@@ -3,6 +3,230 @@
   src: url("/fonts/pixel.woff2") format("woff2");
   font-display: swap;
 }
+/* V2: original pixel environments, collection cards and visible play feedback. */
+.v2-biome {
+  position: relative;
+  background-image: none !important;
+  overflow: hidden;
+}
+.v2-biome > img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.biome-glimmer {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: #f4dda0;
+  top: 40%;
+  left: 60%;
+  box-shadow:
+    30px 12px #a3d9cf,
+    -45px 30px #e4ba8c;
+  animation: biome-drift 4s ease-in-out infinite alternate;
+}
+.biome-glimmer.two {
+  top: 60%;
+  left: 28%;
+  animation-delay: -2s;
+}
+@keyframes biome-drift {
+  to {
+    transform: translate(12px, -10px);
+    opacity: 0.25;
+  }
+}
+.tank-interaction {
+  padding: 16px 18px;
+  border: 2px solid #496985;
+  background: #1e3248;
+  margin: 12px 0;
+  display: grid;
+  gap: 12px;
+}
+.tank-interaction > span {
+  color: #f2d69b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.tank-interaction small {
+  color: #b8c9da;
+  line-height: 1.7;
+}
+.gear-brand {
+  font:
+    11px Pixel,
+    monospace;
+  letter-spacing: 1px;
+  display: block;
+  margin-bottom: 8px;
+}
+.capacity {
+  color: #b8c9da;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.capacity strong {
+  color: #f4d28e;
+}
+.gear-copy .pixel-btn {
+  white-space: normal;
+  min-height: 48px;
+  line-height: 1.5;
+}
+.gear-copy h3,
+.equipped-slots strong {
+  overflow-wrap: anywhere;
+}
+.silhouette {
+  filter: brightness(0) drop-shadow(2px 2px #52637c) !important;
+  opacity: 0.6;
+}
+.codex-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px;
+  background: linear-gradient(120deg, #263c54, #302d4c);
+  border: 2px solid #536b87;
+  box-shadow: 4px 4px #111d30;
+  margin-bottom: 24px;
+}
+.codex-summary h2 {
+  font:
+    32px Pixel,
+    sans-serif;
+  color: #f2d18a;
+  margin: 12px 0;
+}
+.codex-summary h2 small {
+  font-size: 16px;
+  color: #c4d5de;
+}
+.codex-summary p {
+  font-size: 13px;
+  color: #c4d5de;
+}
+.codex-summary > .progress {
+  width: 100%;
+}
+.codex-stamps {
+  display: flex;
+  gap: 10px;
+}
+.stamp {
+  display: grid;
+  padding: 12px;
+  border: 2px dashed #566a83;
+  color: #899bb4;
+  font-size: 13px;
+  text-align: center;
+  gap: 8px;
+}
+.stamp small {
+  font-size: 11px;
+}
+.stamp.earned {
+  color: #f5d293;
+  border: 2px solid #b39761;
+  background: #50434a;
+  box-shadow: 3px 3px #17253b;
+}
+.species-card .rarity {
+  display: block;
+  color: #eec97d;
+  font-size: 11px;
+  text-align: right;
+  min-height: 24px;
+}
+.species-card .codex-record {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  height: auto;
+  min-height: 0;
+  font-size: 12px;
+  margin: 12px 0 16px;
+  color: #b1c6d9;
+}
+.codex-record strong {
+  color: #f1d694;
+}
+.species-card.undiscovered {
+  background: linear-gradient(140deg, #24334b, #222b42);
+}
+.habitat-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.habitat-link {
+  border: 2px solid #526e88;
+  padding: 0;
+  background: #233750;
+  color: #f1e7cf;
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+}
+.habitat-link .biome {
+  height: 90px;
+  min-height: 0;
+}
+.habitat-link > span {
+  padding: 10px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.habitat-link small {
+  color: #a6bfce;
+  font-size: 11px;
+}
+.mutation-collection {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mutation-collection > div {
+  min-width: 0;
+}
+.reduced-motion .biome-glimmer {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .biome-glimmer {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  .codex-summary {
+    padding: 18px;
+  }
+  .codex-stamps {
+    width: 100%;
+  }
+  .stamp {
+    flex: 1;
+    padding: 10px 5px;
+  }
+  .tank-interaction .button-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .tank-interaction .pixel-btn {
+    padding: 12px 8px;
+    font-size: 12px;
+  }
+  .gear-brand {
+    font-size: 10px;
+  }
+}
 .study-launcher {
   max-width: 960px;
   margin: 0 auto;

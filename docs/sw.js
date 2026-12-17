@@ -1,6 +1,6 @@
 const BASE = new URL(".", self.location.href);
 const PREFIX = "lure-fishing-" + encodeURIComponent(BASE.pathname) + "-";
-const CACHE = PREFIX + "f136b4aaaa63";
+const CACHE = PREFIX + "a00d25375da9";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {

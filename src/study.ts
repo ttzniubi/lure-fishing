@@ -3,7 +3,7 @@ export const IS_STUDY = new URLSearchParams(location.search).has("study");
 export const STUDY_PHOTO = "study-bass-photo";
 export const STUDY_RECORD = "study-bass-record";
 export const STUDY_VERSION = "WEBV2.0";
-export const STUDY_CLIENT_BUILD = "WEBV2.0-G04";
+export const STUDY_CLIENT_BUILD = "WEBV2.0-G05";
 export function taskState(task: number, participant: string) {
   const state = initialState(participant || "P01", "bass");
   state.settings.sound = false;

@@ -170,3 +170,73 @@ test("模拟隔离的钓友圈发图、回复和删除，不触碰公开动态",
   await page.locator(".club-post [data-delete]").tap();
   await expect(page.locator(".club-post")).toHaveCount(0);
 });
+test("话题切换与暂存草稿、四类动态和大图，均使用隔离数据", async ({ page }) => {
+  let posted: any;
+  const row = {
+    id: "text",
+    created_at: new Date(),
+    nickname: "示例钓友",
+    body: "用什么饵？",
+    mine: false,
+  };
+  await page.route("**/functions/v1/lure-club", async (r) => {
+    const data = r.request().postDataJSON();
+    if (data.op === "post") {
+      posted = {
+        ...row,
+        id: "photo",
+        nickname: data.nickname,
+        body: data.body,
+        photo: data.photo,
+        mine: true,
+      };
+      await r.fulfill({ json: { ok: true } });
+      return;
+    }
+    await r.fulfill({ json: { items: posted ? [posted, row] : [row] } });
+  });
+  await start(page);
+  await page.goto("/#/club");
+  await page.locator(".club-post").waitFor();
+  await page.locator("[data-cycle]").tap();
+  await expect
+    .poll(() => page.locator(".pier-reel").evaluate((el) => el.scrollLeft))
+    .toBeGreaterThan(100);
+  await page.locator('[data-topic="2"]').tap();
+  await expect(page.locator('[data-tag="2"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.locator('[name="body"]').fill("溪流里怎么选饵？");
+  await page
+    .locator("input[capture]")
+    .setInputFiles("public/assets/study-catch.webp");
+  await expect(page.locator(".club-preview img")).toBeVisible();
+  await page.getByText("先收起").tap();
+  await page.locator(".pier-prompt").tap();
+  await expect(page.locator("[name=body]")).toHaveValue("溪流里怎么选饵？");
+  await expect(page.locator(".club-preview img")).toBeVisible();
+  await page.getByText("公开发布", { exact: true }).tap();
+  await expect(page.locator(".club-post")).toHaveCount(2);
+  expect(posted.body).toBe("#问钓法 溪流里怎么选饵？");
+  await page.locator(".club-image").tap();
+  await page.getByText("关闭大图").tap();
+  for (const i of [1, 2, 3, 0]) {
+    await page.locator('[data-tab="' + i + '"]').tap();
+    const shown = page.locator(".club-post:visible");
+    await expect(shown).toHaveCount(i ? 1 : 2);
+    if (i)
+      await expect(shown).toHaveAttribute(
+        "data-entry",
+        i === 2 ? "text" : "photo",
+      );
+  }
+  for (const width of [320, 390, 680, 768, 926, 1366]) {
+    await page.setViewportSize({ width, height: 850 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+});

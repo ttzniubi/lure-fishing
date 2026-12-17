@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { Aquarium } from "../src/aquarium";
+import { foodKeys } from "../src/data";
+import { foodPixels, FOOD_SIZE } from "../src/food-art";
+import { advanceFood, edible, portion, WATERLINE } from "../src/food-motion";
 import {
   initialState,
   beginMeal,
@@ -153,7 +156,7 @@ describe("V2 steering simulation", () => {
     const rng = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
     const a = new Aquarium(rng);
     for (let i = 0; i < 4; i++) a.add(String(i), 90, 12 + i, i);
-    a.serve(0xabcdef);
+    a.serve("growth");
     const firstY = a.pellets[0].y;
     a.step(0.03);
     expect(a.pellets[0].y).toBeGreaterThan(firstY);
@@ -170,8 +173,95 @@ describe("V2 steering simulation", () => {
       x = f.x;
     for (let i = 0; i < 30; i++) a.step(0.033, true);
     expect(f.x).toBe(x);
-    a.serve(0xff0000);
+    a.serve("shrimp");
     for (let i = 0; i < 360; i++) a.step(0.033, true);
     expect(a.eaten).toHaveLength(12);
+  });
+});
+
+describe("G03 fish food drop and impact", () => {
+  it("eight unique sprite masks with valid palettes and articulated wing/tail frames", () => {
+    const art = foodKeys.map((k) => foodPixels(k));
+    expect(
+      new Set(
+        art.map((sprite) => sprite.map(([x, y]) => x + "," + y).join("|")),
+      ).size,
+    ).toBe(8);
+    for (const key of foodKeys)
+      for (const moving of [true, false]) {
+        expect(
+          foodPixels(key, moving).every(
+            ([x, y, c]) =>
+              x >= 0 &&
+              x < FOOD_SIZE &&
+              y >= 0 &&
+              y < FOOD_SIZE &&
+              /^#[a-f0-9]{6}$/i.test(c),
+          ),
+        ).toBe(true);
+      }
+    for (const key of ["fly", "shrimp"] as const)
+      expect(foodPixels(key, true)).not.toEqual(foodPixels(key));
+  });
+  it("each food reaches its designated landing point, then follows a distinct trajectory independent of frame time", () => {
+    const samples = foodKeys.map((food) => {
+      const p = portion(food, 400, 0, () => 0.5);
+      advanceFood(p, p.flight - 0.01, false);
+      expect(p.y).toBeLessThan(WATERLINE);
+      expect(edible(p)).toBe(false);
+      advanceFood(p, 0.01, false);
+      expect(p.x).toBeCloseTo(p.hitX);
+      expect(p.y).toBeCloseTo(WATERLINE);
+      expect(edible(p)).toBe(false);
+      const fast = { ...p };
+      for (let i = 0; i < 48; i++) advanceFood(p, 1 / 60, false);
+      for (let i = 0; i < 16; i++) advanceFood(fast, 1 / 20, false);
+      expect(p.y).toBeCloseTo(fast.y);
+      expect(p.x).toBeCloseTo(fast.x);
+      return Math.round(p.y * 100);
+    });
+    expect(new Set(samples).size).toBe(8);
+    expect(samples[foodKeys.indexOf("shell")]).toBe(Math.max(...samples));
+  });
+  it("the fly skips twice, jelly bounces once and solid food does not bounce", () => {
+    for (const key of foodKeys) {
+      const p = portion(key, 400, 0, () => 0.5);
+      advanceFood(p, p.flight, false);
+      let skips = 0,
+        above = false;
+      for (let i = 0; i < 130; i++) {
+        advanceFood(p, 0.01, false);
+        const now = p.y < WATERLINE - 0.1;
+        if (now && !above) skips++;
+        if (now) expect(edible(p)).toBe(false);
+        above = now;
+      }
+      expect(skips).toBe(key === "fly" ? 2 : key === "prism" ? 1 : 0);
+      expect(edible(p)).toBe(true);
+    }
+  });
+  it("each of the eight foods awards exactly twelve bites once with reduced motion on or off", () => {
+    for (const key of foodKeys)
+      for (const reduced of [false, true]) {
+        const school = new Aquarium(() => 0.5);
+        school.add("one", 120, 9, 0);
+        school.add("two", 135, 12, 1);
+        expect(school.serve(key)).toBe(true);
+        expect(school.serve(key)).toBe(false);
+        let completed = 0;
+        for (let i = 0; i < 390; i++) {
+          const event = school.step(1 / 30, reduced);
+          if (event) {
+            completed++;
+            expect(event).toHaveLength(12);
+          }
+          expect(
+            school.pellets.every((p) => !p.eaten || p.wetTime >= 0.22),
+          ).toBe(true);
+          if (reduced)
+            expect(school.pellets.every((p) => p.spin === 0)).toBe(true);
+        }
+        expect(completed).toBe(1);
+      }
   });
 });

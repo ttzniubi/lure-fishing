@@ -1,6 +1,7 @@
 import { APP_BASE, assetUrl } from "./paths";
 import "./style.css";
 import { fishSrc } from "./fish-art";
+import { foodSrc, FOOD_EFFECTS } from "./food-art";
 import { rodSrc } from "./pixel-art";
 import { landscapeSrc } from "./landscape";
 import { RODS, RARITY, GAME_BUILD } from "./v2-data";
@@ -155,7 +156,7 @@ function fishImage(
 const biome = (k: MapKey, cls = "") =>
   `<div class="biome v2-biome ${cls}" data-biome="${k}" aria-hidden="true"><img src="${landscapeSrc(k)}" alt=""><i class="biome-glimmer"></i><i class="biome-glimmer two"></i></div>`;
 const gearArt = (k: GearKey) =>
-  `<img src="${RODS[k] ? rodSrc(k, S().brokenRods.includes(k)) : `${APP_BASE}assets/${GEAR[k].icon}.png`}" alt="${GEAR[k].name}" width="112" height="80">`;
+  `<img src="${RODS[k] ? rodSrc(k, S().brokenRods.includes(k)) : assetUrl("assets/" + (k === "baitcaster" ? "baitcaster-g03" : GEAR[k].icon) + ".png")}" alt="${GEAR[k].name}" width="112" height="80">`;
 const sectionHead = (over: string, title: string, action = "") =>
   `<div class="section-heading"><div><span class="eyebrow">${over}</span><h2>${title}</h2></div>${action}</div>`;
 const empty = (title: string, desc: string, action = "") =>
@@ -505,16 +506,32 @@ function refreshPetUI() {
   if (detail) detail.outerHTML = petDetails(pet());
   const grid = document.querySelector(".pet-grid");
   if (grid) grid.innerHTML = S().pets.map(petCard).join("");
+  const meal = S().meal;
   const feedback = document.querySelector("#tank-feedback");
   if (feedback)
-    feedback.textContent = S().meal
-      ? "鱼食正在洒落，鱼群来抢食了…"
+    feedback.textContent = meal
+      ? `${FOODS[meal.food].name} · ${FOOD_EFFECTS[meal.food].caption}`
       : "点一下鱼，它会好奇靠近，或转身躲开。";
+  // The bag can be reopened during a feeding. Update it in place so that
+  // finishing a meal, selecting or restocking doesn't reset scroll or focus.
+  for (const selector of modalRoot.querySelectorAll<HTMLButtonElement>(
+    ".food-select",
+  )) {
+    const food = selector.dataset.key as FoodKey;
+    const card = selector.closest<HTMLElement>(".food-card")!;
+    const active = selectedFood === food;
+    selector.setAttribute("aria-pressed", String(active));
+    card.classList.toggle("selected", active);
+    selector.querySelector("span")!.textContent =
+      `成长 +${FOODS[food].growth} · 持有 ${S().food[food]}`;
+    card.querySelector<HTMLButtonElement>('[data-action="feed"]')!.disabled =
+      !!meal || !S().food[food];
+  }
   const quick = document.querySelector<HTMLButtonElement>(
     '[data-action="quick-feed"]',
   );
   if (quick) {
-    quick.disabled = !!S().meal;
+    quick.disabled = !!meal;
     quick.textContent = `投喂 · ${FOODS[selectedFood].name} (${S().food[selectedFood]})`;
   }
 }
@@ -526,6 +543,11 @@ async function serve(food: FoodKey) {
   const meal = mutate((s) => beginMeal(s, food), false);
   closeModal();
   modalDirty = false;
+  // A feed can also start from below the fold or from the home screen.
+  const tank = document.getElementById("game-canvas");
+  const rect = tank?.getBoundingClientRect();
+  if (rect && (rect.top < 62 || rect.bottom > window.innerHeight - 76))
+    tank?.scrollIntoView({ block: "center", behavior: "instant" });
   engine.feed(meal, food);
   refreshPetUI();
   playTone(S().settings.sound, "feed");
@@ -544,7 +566,7 @@ function foodBag() {
     `<div class="feeding-pet">${fishImage(p)}<div><h3>${esc(p.name)}</h3><p>${lengthOf(p)} cm · ${TRAITS[p.trait].name}</p><span>水域与装备额外成长 +${bonus}</span></div></div><div class="food-grid">${foodKeys
       .map((k) => {
         const f = FOODS[k];
-        return `<article class="food-card ${selectedFood === k ? "selected" : ""}"><button class="food-select" data-action="select-food" data-key="${k}" aria-pressed="${selectedFood === k}"><img src="${APP_BASE}assets/${k}.png" alt="" width="64" height="64"><strong>${f.name}</strong><span>成长 +${f.growth} · 持有 ${S().food[k]}</span></button><p>${f.desc}</p><div class="button-row">${btn("喂一份", "feed", "mint", `data-key="${k}" ${S().food[k] === 0 || S().meal ? "disabled" : ""}`)}${btn(`<i class="coin"></i>${f.price} 补充`, "buy-food", "indigo", `data-key="${k}"`)}</div></article>`;
+        return `<article class="food-card ${selectedFood === k ? "selected" : ""}"><button class="food-select" data-action="select-food" data-key="${k}" aria-pressed="${selectedFood === k}"><img src="${foodSrc(k)}" alt="" width="56" height="56"><strong>${f.name}</strong><span>成长 +${f.growth} · 持有 ${S().food[k]}</span></button><div class="food-motion" style="--feed:#${FOOD_EFFECTS[k].accent.toString(16).padStart(6, "0")}">${FOOD_EFFECTS[k].caption}</div><p>${f.desc}</p><div class="button-row">${btn("喂一份", "feed", "mint", `data-key="${k}" ${S().food[k] === 0 || S().meal ? "disabled" : ""}`)}${btn(`<i class="coin"></i>${f.price} 补充`, "buy-food", "indigo", `data-key="${k}"`)}</div></article>`;
       })
       .join(
         "",
@@ -1056,7 +1078,7 @@ async function handleAction(el: HTMLElement) {
       break;
     case "select-food":
       selectedFood = key as FoodKey;
-      foodBag();
+      refreshPetUI();
       break;
     case "tease-fish": {
       engine?.tease(S().selected);
@@ -1079,7 +1101,7 @@ async function handleAction(el: HTMLElement) {
       break;
     case "buy-food":
       mutate((s) => buyFood(s, key as FoodKey), false);
-      foodBag();
+      refreshPetUI();
       updateCoins();
       toast(`补充了 1 份${FOODS[key as FoodKey].name}`);
       break;

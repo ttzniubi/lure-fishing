@@ -1,3 +1,5 @@
+import type { FoodKey } from "./data";
+import { advanceFood, edible, portion, type Pellet } from "./food-motion";
 // Frame-rate independent steering. Kept separate from Phaser for save/behaviour tests.
 export interface Swimmer {
   id: string;
@@ -12,15 +14,6 @@ export interface Swimmer {
   until: number;
   mood: "cruise" | "curious" | "dart" | "feeding" | "munch";
   reacts: number;
-}
-export interface Pellet {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  age: number;
-  eaten: boolean;
-  color: number;
 }
 const clamp = (n: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, n));
@@ -73,36 +66,24 @@ export class Aquarium {
     f.until = this.time + 1.5;
     return f.mood;
   }
-  serve(color: number, x = 400) {
+  serve(food: FoodKey, x = 400) {
     if (this.meal) return false;
     this.meal = true;
     this.mealAge = 0;
     this.eaten = [];
-    this.pellets = Array.from({ length: 12 }, (_, i) => ({
-      x: x + (this.rng() - 0.5) * 150,
-      y: 6 - i * 9,
-      vx: (this.rng() - 0.5) * 42,
-      vy: 32 + this.rng() * 25,
-      age: 0,
-      eaten: false,
-      color,
-    }));
+    this.pellets = Array.from({ length: 12 }, (_, i) =>
+      portion(food, x, i, this.rng),
+    );
     return true;
   }
   step(delta: number, reduced = false) {
     const dt = Math.min(0.05, Math.max(0, delta));
     this.time += dt;
     if (this.meal) this.mealAge += dt;
-    for (const p of this.pellets)
-      if (!p.eaten) {
-        p.age += dt;
-        p.vy = p.y < 92 ? Math.min(190, p.vy + 180 * dt) : 23;
-        p.x = clamp(p.x + (p.vx + Math.sin(p.age * 2) * 9) * dt, 35, 765);
-        p.y = Math.min(444, p.y + p.vy * dt);
-      }
+    for (const p of this.pellets) advanceFood(p, dt, reduced);
     for (const f of this.fish) {
       const food = this.pellets
-        .filter((p) => !p.eaten && p.y > 90)
+        .filter(edible)
         .sort(
           (a, b) =>
             Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y),
@@ -152,7 +133,7 @@ export class Aquarium {
           Math.min(434, 492 - halfHeight),
         );
       }
-      // Mouth is at the front of each fish, not at the centre of its body.
+      // A fish entering the feeding radius claims this piece exactly once.
       if (
         food &&
         Math.hypot(food.x - f.x, food.y - f.y) < Math.max(24, f.width * 0.32)
@@ -163,7 +144,7 @@ export class Aquarium {
         f.until = this.time + 0.35;
       }
     }
-    // Any remaining food is eaten from the floor by the nearest fish, once only.
+    // Resolve stragglers once to prevent stalled feedings at the edges.
     if (this.meal && this.mealAge > 11) {
       for (const p of this.pellets)
         if (!p.eaten && this.fish.length) {

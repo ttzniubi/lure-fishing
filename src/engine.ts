@@ -1,6 +1,8 @@
 import { landscapeSrc } from "./landscape";
 import Phaser from "phaser";
 import { Aquarium } from "./aquarium";
+import { FoodDisplay } from "./feeding";
+import { FOOD_EFFECTS } from "./food-art";
 import { fishRuns, CELL_W, CELL_H } from "./fish-art";
 import { MAP_LOOK, RODS } from "./v2-data";
 import { rodReady } from "./domain";
@@ -135,7 +137,7 @@ class WaterScene extends Phaser.Scene {
   ready = false;
   lastEmit = 0;
   school = new Aquarium();
-  pelletSprites: Phaser.GameObjects.Rectangle[] = [];
+  foodDisplay?: FoodDisplay;
   mealId = "";
   actor?: Phaser.GameObjects.Container;
   arms?: Phaser.GameObjects.Graphics;
@@ -348,38 +350,18 @@ class WaterScene extends Phaser.Scene {
   feedFx(id: string, food: FoodKey) {
     if (this.options.mode !== "tank" || this.mealId) return;
     this.mealId = id;
-    const colors: Record<FoodKey, number> = {
-      growth: 0xe8bb66,
-      shrimp: 0xef8275,
-      shell: 0xd1b48a,
-      fly: 0xa7df78,
-      algae: 0xffdf7a,
-      ice: 0x9de3ef,
-      star: 0xc5a1ee,
-      prism: 0xf3a7cd,
-    };
-    this.school.serve(colors[food], 400);
-    this.pelletSprites = this.school.pellets.map((p) =>
-      this.add
-        .rectangle(p.x, p.y, 9, 8, p.color)
-        .setStrokeStyle(1.5, 0x391f36)
-        .setDepth(30),
+    this.school.serve(food);
+    this.foodDisplay = new FoodDisplay(
+      this,
+      food,
+      this.school.pellets,
+      this.options.state().settings.reducedMotion,
     );
-    const scoop = this.add
-      .rectangle(400, 8, 64, 20, 0xe8d29d)
-      .setStrokeStyle(3, 0x27394e)
-      .setDepth(40)
-      .setAngle(-18);
-    this.tweens.add({
-      targets: scoop,
-      x: 425,
-      y: -30,
-      angle: 30,
-      alpha: 0,
-      duration: 900,
-      onComplete: () => scoop.destroy(),
-    });
-    this.game.canvas.parentElement!.dataset.feeding = "true";
+    const host = this.game.canvas.parentElement!;
+    host.dataset.food = food;
+    host.dataset.surfaceHits = "0";
+    host.dataset.feeding = "true";
+    for (const f of this.fish) f.setData("lastMunch", 0);
   }
   flushMeal() {
     if (!this.mealId) return;
@@ -418,19 +400,18 @@ class WaterScene extends Phaser.Scene {
         this.splash(
           f.x + (f.flipX ? -1 : 1) * f.displayWidth * 0.3,
           f.y,
-          0xf3d68d,
+          FOOD_EFFECTS[this.school.pellets[0].food].shine,
           5,
         );
       }
     });
-    this.pelletSprites.forEach((sprite, i) => {
-      const p = this.school.pellets[i];
-      if (p) {
-        sprite.setPosition(p.x, p.y);
-        sprite.setVisible(!p.eaten);
-      }
-    });
     const host = this.game.canvas.parentElement!;
+    if (this.foodDisplay) {
+      this.foodDisplay.render();
+      host.dataset.surfaceHits = String(
+        this.school.pellets.filter((p) => p.wetTime >= 0).length,
+      );
+    }
     host.dataset.pellets = String(
       this.school.pellets.filter((p) => !p.eaten).length,
     );
@@ -438,8 +419,8 @@ class WaterScene extends Phaser.Scene {
     if (result) {
       this.flushMeal();
       host.dataset.feeding = "false";
-      this.pelletSprites.forEach((p) => p.destroy());
-      this.pelletSprites = [];
+      this.foodDisplay?.destroy();
+      this.foodDisplay = undefined;
       this.refreshTank();
     }
   }

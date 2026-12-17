@@ -2148,6 +2148,20 @@ button.world-node:not(:disabled):active {
     linear-gradient(90deg, #2d485566 1px, transparent 1px);
   background-size: 20px 20px;
 }
+.gear-card[data-gear="baitcaster"] .gear-art {
+  background:
+    radial-gradient(ellipse at center, #a43d513d 0%, transparent 68%),
+    linear-gradient(#6980ae16 1px, transparent 1px) 0 0/18px 18px,
+    linear-gradient(90deg, #6980ae16 1px, transparent 1px) 0 0/18px 18px,
+    #172339;
+  border-bottom-color: #944753;
+}
+.gear-card[data-gear="baitcaster"] .gear-art img {
+  width: min(78%, 184px);
+  height: 70%;
+  margin-top: 12px;
+  filter: drop-shadow(4px 6px 0 #080f21a3);
+}
 .gear-art.lure {
   background: #2f304b;
 }
@@ -2752,6 +2766,21 @@ button.world-node:not(:disabled):active {
   font-size: 11px;
   color: var(--gold);
   margin-top: 7px;
+}
+.food-motion {
+  text-align: center;
+  line-height: 1.7;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--feed) 60%, white);
+  margin-bottom: 7px;
+  padding: 4px 0;
+  background: #121f35a8;
+  border-bottom: 1px solid color-mix(in srgb, var(--feed) 40%, #1b2d42);
+}
+@media (max-width: 680px) {
+  .food-motion {
+    font-size: 10px;
+  }
 }
 .food-card p {
   font-size: 11px;

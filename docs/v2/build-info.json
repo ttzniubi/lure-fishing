@@ -1,10 +1,10 @@
 {
-  "version": "V2.0-G04",
-  "clientBuild": "WEBV2.0-G04",
-  "generatedAt": "2026-12-17T14:31:52.529Z",
+  "version": "V2.0-G05",
+  "clientBuild": "WEBV2.0-G05",
+  "generatedAt": "2026-12-17T14:53:53.464Z",
   "sourceBranch": "codex/lure-v2-gameplay",
   "baselineCommit": "23603e75acce4ce81f78ad1c1e67da48b7693b09",
-  "offlineManifestSha256": "787e532b51836a2c25e4896710452f1c538959be3a507df15a76682f52390579",
+  "offlineManifestSha256": "c9d2a25cdec9f423d018c958e7d4d457ef1317b0b5edb1416f926646f215dec0",
   "species": 10,
   "rods": 8,
   "maps": 8,
@@ -14,14 +14,14 @@
   "atlasViews": 1,
   "surveyEnabled": false,
   "sceneBytes": 1780420,
-  "offlineFileBytes": 4855623,
-  "previousOfflineFileBytes": 4820653,
+  "offlineFileBytes": 5142904,
+  "previousOfflineFileBytes": 4855623,
   "checks": {
     "unitTestsPassed": 32,
-    "browserSuite": {
-      "startTime": "2026-12-17T14:21:13.840Z",
-      "duration": 224923.188,
-      "expected": 24,
+    "targetedBrowserSuite": {
+      "startTime": "2026-12-17T14:52:49.260Z",
+      "duration": 16972.632,
+      "expected": 4,
       "skipped": 0,
       "unexpected": 0,
       "flaky": 0

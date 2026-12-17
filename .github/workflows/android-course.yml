@@ -19,7 +19,27 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle -p android assembleRelease
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install android/app/build/outputs/apk/release/app-release.apk
+            adb shell am start -n cn.lurefishing.app/.MainActivity
+            sleep 30
+            adb shell screencap -p /sdcard/course-login.png
+            adb pull /sdcard/course-login.png android/course-login.png
+            adb logcat -d -s AndroidRuntime:E > android/native-errors.txt
+            test ! -s android/native-errors.txt || ! grep -q "FATAL EXCEPTION" android/native-errors.txt
       - uses: actions/upload-artifact@v4
         with:
           name: LURE-FISHING-Android
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/course-login.png
+            android/native-errors.txt

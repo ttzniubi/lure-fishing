@@ -6,5 +6,5 @@ window.LURE_SURVEY_CONFIG = Object.freeze({
   publishableKey: "",
   appVersion: "WEBV2.0",
   questionnaireVersion: "Q02-DRAFT",
-  clientBuild: "WEBV2.0-G01",
+  clientBuild: "WEBV2.0-G02",
 });

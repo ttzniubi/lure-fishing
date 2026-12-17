@@ -1,3 +1,4 @@
+import { type Room, validateRoom } from "./room";
 import {
   SPECIES,
   TRAITS,
@@ -21,6 +22,7 @@ export interface Pet {
   species: SpeciesKey;
   name: string;
   baseLength: number;
+  adultCm?: number;
   growth: number;
   trait: TraitKey;
   route: TraitKey;
@@ -76,6 +78,7 @@ export interface Battle {
   at: number;
 }
 export interface State {
+  room?: Room;
   version: 1;
   profile: { name: string; created: number };
   coins: number;
@@ -109,7 +112,8 @@ export const id = () =>
   globalThis.crypto?.randomUUID?.() ??
   `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const round1 = (n: number) => Math.round(n * 10) / 10;
-export const lengthOf = (p: Pet) => round1(p.baseLength + p.growth / 10);
+export const lengthOf = (p: Pet) =>
+  round1(p.baseLength + p.growth / 10 + (p.adultCm ?? 0));
 export const sizeGroup = (p: Pet) =>
   lengthOf(p) < 25 ? "微物组" : lengthOf(p) < 55 ? "中型组" : "巨物组";
 export const stageOf = (p: Pet) =>
@@ -220,23 +224,30 @@ export function feed(s: State, petId: string, food: FoodKey, now = Date.now()) {
   s.stats.feeds++;
   return nourish(s, p, food, 1, now);
 }
+// Live preview is always derived from the pre-meal pet. Save once at settlement.
+export function mealGrowth(s: State, p: Pet, food: FoodKey, share: number) {
+  const limit = p.growth >= 200;
+  const bonus =
+    FOODS[food].growth +
+    gearBonus(s).growth +
+    (s.activeMap === "reed"
+      ? 2
+      : ["stream", "marsh"].includes(s.activeMap)
+        ? 1
+        : 0);
+  const growth = Math.min(200, round1(p.growth + bonus * share));
+  const adultCm = Math.min(
+    60,
+    round1((p.adultCm ?? 0) + (limit ? share * 1.2 : 0)),
+  );
+  return { growth, adultCm, length: p.baseLength + growth / 10 + adultCm };
+}
 function nourish(s: State, p: Pet, food: FoodKey, share: number, now: number) {
   const f = FOODS[food];
   const before = p.trait;
-  p.growth = Math.min(
-    200,
-    round1(
-      p.growth +
-        (f.growth +
-          gearBonus(s).growth +
-          (s.activeMap === "reed"
-            ? 2
-            : ["stream", "marsh"].includes(s.activeMap)
-              ? 1
-              : 0)) *
-          share,
-    ),
-  );
+  const change = mealGrowth(s, p, food, share);
+  p.growth = change.growth;
+  if (change.adultCm) p.adultCm = change.adultCm;
   p.fed++;
   p.lastFed = now;
   if (share < 0.25) return `${p.name}吃到了一点口粮`;
@@ -273,8 +284,11 @@ export function finishMeal(s: State, mealId: string, eaters: string[] = []) {
   const results: string[] = [];
   for (const [petId, count] of counts) {
     const p = s.pets.find((p) => p.id === petId)!;
+    const previous = p.trait;
     nourish(s, p, meal.food, count / 12, Date.now());
-    results.push(`${p.name} ×${count}`);
+    results.push(
+      `${p.name} ×${count} · ${lengthOf(p)} cm${previous !== p.trait ? " · 觉醒「" + TRAITS[p.trait].name + "」" : ""}`,
+    );
   }
   s.stats.feeds++;
   delete s.meal;
@@ -590,6 +604,7 @@ export function validateState(input: unknown): State {
     species: key(p.species, speciesKeys),
     name: str(p.name, 24),
     baseLength: num(p.baseLength, 1, 300),
+    ...(p.adultCm !== undefined ? { adultCm: num(p.adultCm, 0, 60) } : {}),
     growth: num(p.growth, 0, 200),
     trait: key(p.trait, tk),
     route: key(p.route, tk),
@@ -727,6 +742,7 @@ export function validateState(input: unknown): State {
     new Set(s.brokenRods).size !== s.brokenRods.length
   )
     fail();
+  if (o.room) s.room = validateRoom(s, o.room);
   if (s.meal && !s.pets.some((p) => p.id === s.meal!.selected)) fail();
   for (const r of s.records) {
     const entry = (s.collection[r.species] ??= {

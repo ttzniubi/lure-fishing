@@ -1,6 +1,7 @@
 import type { FoodKey } from "./data";
 import { advanceFood, edible, portion, type Pellet } from "./food-motion";
 // Frame-rate independent steering. Kept separate from Phaser for save/behaviour tests.
+export type Trick = "loop" | "leap" | "chase" | "school";
 export interface Swimmer {
   id: string;
   x: number;
@@ -12,8 +13,17 @@ export interface Swimmer {
   width: number;
   speed: number;
   until: number;
-  mood: "cruise" | "curious" | "dart" | "feeding" | "munch";
+  mood: "cruise" | "curious" | "dart" | "feeding" | "munch" | Trick;
   reacts: number;
+  play?: {
+    kind: Trick;
+    start: number;
+    end: number;
+    cx: number;
+    cy: number;
+    index: number;
+  };
+  bites?: number;
 }
 const clamp = (n: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, n));
@@ -54,8 +64,15 @@ export class Aquarium {
   tease(id: string, x?: number, y?: number) {
     const f = this.fish.find((f) => f.id === id);
     if (!f) return;
+    delete f.play;
     f.reacts++;
-    f.mood = f.reacts % 2 ? "curious" : "dart";
+    if (f.reacts % 5 >= 3 || f.reacts % 5 === 0) {
+      const k =
+        f.reacts % 5 === 3 ? "loop" : f.reacts % 5 === 4 ? "leap" : "chase";
+      this.trick(id, k);
+      return f.mood;
+    }
+    f.mood = f.reacts % 5 === 1 ? "curious" : "dart";
     const edge = Math.min(340, f.width / 2 + 20);
     f.tx = clamp(
       f.mood === "curious" ? (x ?? f.x + 80) : f.x + (f.vx >= 0 ? -190 : 190),
@@ -66,8 +83,29 @@ export class Aquarium {
     f.until = this.time + 1.5;
     return f.mood;
   }
+  trick(id: string, kind: Trick, x = 400, y = 254) {
+    if (this.meal) return;
+    for (const [i, f] of this.fish.entries()) {
+      if (f.id !== id && kind !== "school") continue;
+      const span = kind === "leap" ? 1.65 : kind === "chase" ? 3.8 : 3.25;
+      f.play = {
+        kind,
+        start: this.time,
+        end: this.time + span,
+        cx: kind === "leap" ? f.x : x,
+        cy: kind === "leap" ? f.y : y,
+        index: i,
+      };
+      f.mood = kind;
+      f.until = this.time + span;
+    }
+  }
   serve(food: FoodKey, x = 400) {
     if (this.meal) return false;
+    for (const fish of this.fish) {
+      delete fish.play;
+      fish.bites = 0;
+    }
     this.meal = true;
     this.mealAge = 0;
     this.eaten = [];
@@ -88,7 +126,34 @@ export class Aquarium {
           (a, b) =>
             Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y),
         )[0];
-      if (food) {
+      const act = f.play;
+      if (act && this.time >= act.end) {
+        delete f.play;
+      }
+      if (act && this.time < act.end && !this.meal) {
+        const t = (this.time - act.start) / (act.end - act.start),
+          a = t * Math.PI * 2;
+        const amp = reduced ? 0.34 : 1;
+        if (act.kind === "leap") {
+          f.tx = act.cx + (act.cx > 400 ? -128 : 128) * t * amp;
+          f.ty = act.cy - (act.cy - 75) * Math.sin(Math.PI * t) * amp;
+        } else if (act.kind === "chase") {
+          f.tx = act.cx + Math.sin(a * 1.5) * 170 * amp;
+          f.ty = act.cy + Math.sin(a * 3) * 69 * amp;
+        } else {
+          const theta =
+            a +
+            (act.kind === "school"
+              ? (act.index * 2 * Math.PI) / this.fish.length
+              : 0);
+          f.tx =
+            act.cx +
+            Math.cos(theta) * (act.kind === "school" ? 188 : 110) * amp;
+          f.ty = act.cy + Math.sin(theta) * 86 * amp;
+        }
+        f.tx = clamp(f.tx, 80, 720);
+        f.ty = clamp(f.ty, 90, 420);
+      } else if (food) {
         f.tx = food.x;
         f.ty = food.y;
         f.mood = "feeding";
@@ -102,16 +167,18 @@ export class Aquarium {
       const dx = f.tx - f.x,
         dy = f.ty - f.y,
         distance = Math.max(1, Math.hypot(dx, dy));
-      const speed =
-        f.speed *
-        (f.mood === "dart"
-          ? 3.5
-          : food
-            ? 2.5
-            : f.mood === "curious"
-              ? 1.6
-              : 0.8);
-      const turn = 1 - Math.exp(-dt * (food || f.mood === "dart" ? 5 : 1.5));
+      const speed = f.play
+        ? Math.min(reduced ? 135 : 520, distance * 7)
+        : f.speed *
+          (f.mood === "dart"
+            ? 3.5
+            : food
+              ? 2.5
+              : f.mood === "curious"
+                ? 1.6
+                : 0.8);
+      const turn =
+        1 - Math.exp(-dt * (f.play ? 12 : food || f.mood === "dart" ? 5 : 1.5));
       f.vx += ((dx / distance) * speed - f.vx) * turn;
       f.vy += ((dy / distance) * speed * 0.7 - f.vy) * turn;
       // Small separation force prevents a school collapsing into a single sprite.
@@ -140,6 +207,7 @@ export class Aquarium {
       ) {
         food.eaten = true;
         this.eaten.push(f.id);
+        f.bites = (f.bites ?? 0) + 1;
         f.mood = "munch";
         f.until = this.time + 0.35;
       }
@@ -155,6 +223,7 @@ export class Aquarium {
           )[0];
           p.eaten = true;
           this.eaten.push(closest.id);
+          closest.bites = (closest.bites ?? 0) + 1;
         }
     }
     if (this.meal && this.pellets.every((p) => p.eaten)) {

@@ -1,10 +1,10 @@
 {
-  "version": "V2.0-G03",
-  "clientBuild": "WEBV2.0-G03",
-  "generatedAt": "2026-12-17T13:48:17.834Z",
+  "version": "V2.0-G04",
+  "clientBuild": "WEBV2.0-G04",
+  "generatedAt": "2026-12-17T14:31:52.529Z",
   "sourceBranch": "codex/lure-v2-gameplay",
   "baselineCommit": "23603e75acce4ce81f78ad1c1e67da48b7693b09",
-  "offlineManifestSha256": "c6b39bb2fdb70b12926ecc1f67240d63bafc988d14b19b1a2f4e8c9bb7c3aa9b",
+  "offlineManifestSha256": "787e532b51836a2c25e4896710452f1c538959be3a507df15a76682f52390579",
   "species": 10,
   "rods": 8,
   "maps": 8,
@@ -14,19 +14,25 @@
   "atlasViews": 1,
   "surveyEnabled": false,
   "sceneBytes": 1780420,
-  "offlineFileBytes": 4820653,
-  "previousOfflineFileBytes": 4797804,
+  "offlineFileBytes": 4855623,
+  "previousOfflineFileBytes": 4820653,
   "checks": {
-    "unitTestsPassed": 27,
+    "unitTestsPassed": 32,
     "browserSuite": {
-      "startTime": "2026-12-17T13:39:38.253Z",
-      "duration": 201513.69199999998,
-      "expected": 20,
+      "startTime": "2026-12-17T14:21:13.840Z",
+      "duration": 224923.188,
+      "expected": 24,
       "skipped": 0,
       "unexpected": 0,
       "flaky": 0
     }
   },
   "foodTypes": 8,
-  "dropsPerPortion": 12
+  "dropsPerPortion": 12,
+  "reels": 2,
+  "lures": 3,
+  "roomBackgrounds": 4,
+  "roomFurniture": 8,
+  "rackSlots": 12,
+  "club": true
 }

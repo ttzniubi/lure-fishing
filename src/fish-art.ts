@@ -561,22 +561,53 @@ export function fishRuns(
       line(side, x, y - 2, x, y + 2);
       put(x, y, pearl);
     };
+    // Distinct secondary fins and crests change the silhouette, even at card size.
+    const blade = (path: number[], ridge: number[]) => {
+      shape(path, finD);
+      line(finL, ...ridge);
+      line(pearl, ...ridge.slice(0, 4));
+    };
     switch (trait) {
       case "star":
+        blade(
+          [30, 13, 22, 3, 32, 6, 39, 1, 44, 9, 48, 13],
+          [24, 4, 34, 9, 39, 3, 42, 10],
+        );
+        shape([37, 8, 39, 5, 41, 8, 39, 11], side);
+        spark(39, 8);
         spark(23, 17);
         spark(39, 19);
         spark(48, 13);
         break;
       case "thunder":
+        blade(
+          [26, 13, 15, 3, 32, 8, 29, 2, 48, 11, 43, 14],
+          [18, 5, 36, 11, 32, 5, 46, 11],
+        );
+        blade(
+          [36, 25, 25, 35, 33, 33, 30, 38, 48, 25],
+          [38, 27, 30, 33, 40, 29],
+        );
         line(pearl, 17, 20, 30, 18, 28, 21, 42, 17, 39, 21, 52, 18);
         break;
       case "armor":
+        for (let x = 22; x <= 48; x += 8) {
+          blade(
+            [x - 3, 13, x - 3, 8, x, 5, x + 5, 8, x + 6, 13, x + 2, 16],
+            [x - 2, 9, x, 6, x + 4, 8],
+          );
+          line(mark, x, 12, x + 3, 10);
+        }
         for (let x = 26; x < 53; x += 7) {
           line(deep, x, 16, x - 3, 20, x, 24);
           line(side, x + 1, 16, x - 2, 20, x + 1, 24);
         }
         break;
       case "flame":
+        blade(
+          [20, 15, 10, 5, 20, 9, 19, 2, 30, 11, 33, 4, 43, 10, 46, 3, 55, 14],
+          [14, 7, 23, 12, 21, 5, 31, 12, 34, 7, 43, 12, 47, 6, 53, 13],
+        );
         for (let i = 0; i < 3; i++) {
           const x = 22 + i * 10;
           shape(
@@ -587,12 +618,18 @@ export function fishRuns(
         }
         break;
       case "frost":
+        for (const x of [28, 39, 50]) {
+          blade([x - 4, 13, x, 1, x + 4, 13], [x - 3, 11, x, 2, x, 11]);
+          blade([x - 3, 25, x - 2, 34, x + 3, 26], [x - 2, 26, x - 2, 32]);
+        }
         for (const x of [23, 34, 45]) {
           shape([x - 2, 14, x - 4, 6, x + 2, 12, x + 2, 15], finM);
           line(pearl, x - 4, 6, x + 1, 12);
         }
         break;
       case "haste":
+        blade([35, 21, 11, 32, 5, 38, 28, 33, 44, 23], [42, 23, 24, 31, 9, 36]);
+        blade([22, 13, 6, 2, 24, 5, 41, 14], [10, 4, 24, 7, 37, 13]);
         for (let i = 0; i < 3; i++)
           line(finL, 9 + 3 * i, 15 + i * 4, 26 + 4 * i, 17 + i * 3);
         break;

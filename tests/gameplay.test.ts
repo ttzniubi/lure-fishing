@@ -1,3 +1,7 @@
+import { rig, lurePose } from "../src/rig";
+import { arrange, roomState } from "../src/room";
+import { gearKeys, GEAR } from "../src/data";
+import { mealGrowth, lengthOf } from "../src/domain";
 import { describe, it, expect } from "vitest";
 import { Aquarium } from "../src/aquarium";
 import { foodKeys } from "../src/data";
@@ -263,5 +267,81 @@ describe("G03 fish food drop and impact", () => {
         }
         expect(completed).toBe(1);
       }
+  });
+});
+describe("G04 fishing, display room and fish", () => {
+  it("uses eight different tap/charge profiles, two retrieval speeds and three trajectories", () => {
+    const s = initialState("tester");
+    const rods = gearKeys
+      .filter((k) => GEAR[k].slot === "rod")
+      .map((rod) => rig({ ...s.equipped, rod }));
+    expect(new Set(rods.map((r) => r.charge)).size).toBe(8);
+    expect(new Set(rods.map((r) => r.bend)).size).toBe(8);
+    const a = rig(s.equipped),
+      b = rig({ ...s.equipped, reel: "baitcaster" });
+    expect(a.target).toBe(3);
+    expect(b.target).toBe(2);
+    expect(b.speed).toBeLessThan(a.speed);
+    expect(
+      new Set(
+        gearKeys
+          .filter((k) => GEAR[k].slot === "lure")
+          .map((k) => lurePose(k, 1300, 300, 15).y),
+      ).size,
+    ).toBe(3);
+  });
+  it("keeps owned equipment unique and separate from loadout, moves, removes and reloads", () => {
+    const s = initialState("tester");
+    buyEquip(s, "baitcaster");
+    arrange(s, "baitcaster", 4);
+    arrange(s, "baitcaster", 5);
+    expect(roomState(s).slots.filter((x) => x === "baitcaster")).toHaveLength(
+      1,
+    );
+    expect(roomState(s).slots[4]).toBe("trophy");
+    arrange(s, null, 5);
+    expect(validateState(s).room!.slots[5]).toBeNull();
+    expect(s.equipped.reel).toBe("baitcaster");
+    expect(() => arrange(s, "abyssrod", 6)).toThrow();
+  });
+  it("previews each bite without mutating the pet and persists adult size only once", () => {
+    const s = initialState("test"),
+      p = s.pets[0];
+    p.growth = 200;
+    const baseline = lengthOf(p),
+      m = beginMeal(s, "growth");
+    const changes = Array.from(
+      { length: 12 },
+      (_, i) => mealGrowth(s, p, "growth", (i + 1) / 12).length,
+    );
+    expect(new Set(changes).size).toBe(12);
+    expect(lengthOf(p)).toBe(baseline);
+    finishMeal(s, m);
+    expect(finishMeal(s, m)).toBeNull();
+    expect(lengthOf(validateState(s).pets[0])).toBeCloseTo(baseline + 1.2);
+  });
+  it("runs tricks then interrupts them on feeding", () => {
+    const school = new Aquarium(() => 0.3);
+    const p = school.add("p", 160, 10, 0);
+    for (const k of ["loop", "leap", "school", "chase"] as const) {
+      school.trick("p", k);
+      expect(p.mood).toBe(k);
+      for (let n = 0; n < 120; n++) school.step(0.04);
+      expect(p.play).toBeUndefined();
+    }
+    school.trick("p", "loop");
+    school.serve("ice");
+    expect(p.play).toBeUndefined();
+  });
+  it("gives all six awakenings new silhouettes", () => {
+    for (const species of speciesKeys) {
+      const masks = Object.keys(TRAITS).map((t) => {
+        const m = new Uint8Array(CELL_W * CELL_H);
+        for (const [x, y, w] of fishRuns(species, 0, t as TraitKey))
+          m.fill(1, y * CELL_W + x, y * CELL_W + x + w);
+        return m.join("");
+      });
+      expect(new Set(masks).size).toBe(7);
+    }
   });
 });

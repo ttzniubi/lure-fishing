@@ -1,5 +1,11 @@
+import { mountClub } from "./club";
+import { mountRoom } from "./room";
+import "./room.css";
+import { rig } from "./rig";
+
 import { APP_BASE, assetUrl } from "./paths";
 import "./style.css";
+import "./harbor.css";
 import { fishSrc } from "./fish-art";
 import { foodSrc, FOOD_EFFECTS } from "./food-art";
 import { rodSrc } from "./pixel-art";
@@ -254,6 +260,7 @@ function render() {
     "gear",
     "profile",
     "catalog",
+    ...(IS_STUDY ? [] : ["club"]),
   ].includes(wanted)
     ? wanted
     : "home";
@@ -266,9 +273,10 @@ function render() {
     ["journal", "camera", "鱼获手记"],
     ["gear", "book", "装备墙"],
     ["catalog", "image", "鱼种图鉴"],
+    ...(IS_STUDY ? [] : [["club", "camera", "钓友圈"]]),
     ["profile", "user", "我的"],
   ];
-  app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a href="#/home" class="wordmark"><span class="brand-pixels">▪<br>▪▪</span><span>LURE<span class="wordmark-small">FISHING CLUB</span></span></a><div class="sidebar-caption">在水边，收集一点快乐。</div><nav aria-label="主导航">${nav.map(([key, ico, label]) => `<a href="#/${key}" class="nav-link ${route === key ? "active" : ""}" ${route === key ? 'aria-current="page"' : ""}>${icon(ico)}<span>${label}</span>${route === key ? "<i></i>" : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><span class="online-dot"></span> 单机水域 · 自动保存<span class="version">${GAME_BUILD} / GAMEPLAY PREVIEW</span></div></aside><div class="main-column"><header class="topbar"><a class="mobile-wordmark" href="#/home">LURE<span>FISHING</span></a><div class="breadcrumb">我的水边生活 <span>/</span> ${nav.find((n) => n[0] === route)?.[2]}</div><div class="topbar-tools">${IS_STUDY ? `<a class="study-return" href="#/study">任务台</a>` : ""}<span class="coin-count"><i class="coin"></i><strong id="coins">${fmt(s.coins)}</strong><small>金币</small></span><button class="avatar" data-action="go-profile" aria-label="我的角色">${icon("user")}</button></div></header><main id="main" tabindex="-1">${{ home: homePage, tank: tankPage, fishing: fishingPage, maps: mapsPage, journal: journalPage, gear: gearPage, profile: profilePage, catalog: catalogPage }[route]!()}</main><footer class="page-footer">LURE FISHING <span>·</span> 让每一尾鱼，都有自己的故事。</footer></div></div><nav class="mobile-nav" aria-label="手机导航">${[
+  app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a href="#/home" class="wordmark"><span class="brand-pixels">▪<br>▪▪</span><span>LURE<span class="wordmark-small">FISHING CLUB</span></span></a><div class="sidebar-caption">在水边，收集一点快乐。</div><nav aria-label="主导航">${nav.map(([key, ico, label]) => `<a href="#/${key}" class="nav-link ${route === key ? "active" : ""}" ${route === key ? 'aria-current="page"' : ""}>${icon(ico)}<span>${label}</span>${route === key ? "<i></i>" : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><span class="online-dot"></span> 本机存档 · 自动保存<span class="version">${GAME_BUILD} / GAMEPLAY PREVIEW</span></div></aside><div class="main-column"><header class="topbar"><a class="mobile-wordmark" href="#/home">LURE<span>FISHING</span></a><div class="breadcrumb">我的水边生活 <span>/</span> ${nav.find((n) => n[0] === route)?.[2]}</div><div class="topbar-tools">${IS_STUDY ? `<a class="study-return" href="#/study">任务台</a>` : ""}<span class="coin-count"><i class="coin"></i><strong id="coins">${fmt(s.coins)}</strong><small>金币</small></span><button class="avatar" data-action="go-profile" aria-label="我的角色">${icon("user")}</button></div></header><main id="main" class="${route === "gear" ? "gear-screen" : route === "fishing" ? "cast-screen" : ""}" tabindex="-1">${{ home: homePage, tank: tankPage, fishing: fishingPage, maps: mapsPage, journal: journalPage, gear: gearPage, profile: profilePage, catalog: catalogPage, club: () => `<h1 class="club-title">钓友圈</h1><div id="club"></div>` }[route]!()}</main><footer class="page-footer">LURE FISHING <span>·</span> 让每一尾鱼，都有自己的故事。</footer></div></div><nav class="mobile-nav" aria-label="手机导航">${[
     ["home", "home", "发现"],
     ["maps", "map", "地图"],
     ["journal", "camera", "记录"],
@@ -287,6 +295,17 @@ function render() {
   if (route === "fishing") void mountFishing();
   if (route === "maps" && mapTab === "spots") void mountSpots();
   if (route === "journal") void loadThumbnails();
+  if (route === "club")
+    mountClub(document.getElementById("club")!, s, esc, toast);
+  if (route === "gear")
+    mountRoom(
+      document.getElementById("room")!,
+      landscapeSrc,
+      S,
+      (fn) => mutate(fn, false),
+      gearArt,
+      toast,
+    );
 }
 function renderOnboarding() {
   app.innerHTML = `<main class="welcome"><div class="welcome-landscape"><img src="${landscapeSrc("reed")}" alt="像素风落日湖畔"><div class="welcome-copy"><span class="eyebrow">ONE CAST. A NEW STORY.</span><h1>把水边的日常，<br>养成一片星海。</h1><p>路亚 · 鱼获手记 · 像素水域</p></div></div><div class="welcome-panel"><a class="wordmark" href="#/home">LURE <span class="wordmark-small">FISHING CLUB</span></a><span class="eyebrow">GAMEPLAY PREVIEW / ${GAME_BUILD}</span><h2>欢迎来到你的水域</h2><p>从一尾幼鱼开始。钓鱼、喂养、探索，长出属于你的水下故事。</p>${store.error ? `<div class="notice coral">${esc(store.error)}${btn("导出原始存档", "export-raw")}${btn("导入备份恢复", "import-save")}</div>` : ""}<button type="button" class="pixel-btn coral wide" data-action="quick-start">免登录，直接试玩</button><p class="fineprint">或自定义本机角色：</p><form id="onboard-form"><label>给自己取个名字<input name="name" placeholder="例如：苇岸旅人" maxlength="16" required autocomplete="nickname"></label><fieldset><legend>选择你的第一尾伙伴</legend><div class="starter-grid">${speciesKeys.map((k, i) => `<label class="starter-option"><input type="radio" name="starter" value="${k}" ${i === 0 ? "checked" : ""}>${fishImage({ species: k })}<span>${SPECIES[k].name}</span><small>${(SPECIES[k].base * 0.55).toFixed(1)} cm · 幼鱼</small></label>`).join("")}</div></fieldset><button class="pixel-btn gold wide" type="submit">开启我的水边生活 </button></form><p class="fineprint">无需 Figma · 无需注册 · 本机角色<br>进度保存在当前浏览器，换设备前可在「我的」导出备份。</p></div></main><input id="import-file" type="file" accept="application/json,.json" hidden>`;
@@ -432,7 +451,7 @@ function statsRow() {
 }
 function theatre(extra = "") {
   const s = S();
-  return `<div class="theatre ${extra}"><div id="game-canvas" class="game-canvas" role="img" aria-label="${MAPS[s.activeMap].name}中的像素鱼群"></div><div class="theatre-top"><span class="habitat-label"><i class="online-dot"></i>${MAPS[s.activeMap].name}<small>${MAPS[s.activeMap].en}</small></span>${btn("⛶ 全屏观赏", "fullscreen", "glass")}</div><div class="theatre-bottom"><span>${s.pets.length} 尾伙伴 <i>·</i> 点一下鱼，看看它的故事</span><span class="live-pill">PIXEL LIFE</span></div><button class="fullscreen-exit pixel-btn gold" data-action="exit-fullscreen">退出全屏 ×</button></div>`;
+  return `<div class="theatre ${extra}"><div id="game-canvas" class="game-canvas" role="img" aria-label="${MAPS[s.activeMap].name}中的像素鱼群"></div><div class="theatre-top"><span class="habitat-label"><i class="online-dot"></i>${MAPS[s.activeMap].name}<small>${MAPS[s.activeMap].en}</small></span>${btn("⛶ 全屏观赏", "fullscreen", "glass")}</div><div class="theatre-bottom"><span class="meal-tracker">${s.pets.length} 尾伙伴 <i>·</i> 点鱼互动，点水面召集</span><span class="live-pill">PIXEL LIFE</span></div><button class="fullscreen-exit pixel-btn gold" data-action="exit-fullscreen">退出全屏 ×</button></div>`;
 }
 function homePage() {
   const s = S(),
@@ -441,6 +460,9 @@ function homePage() {
     ["map", "水域探索", "八片水域，各有风景。", "go-maps", "sky"],
     ["trophy", "水域竞技", "搭配鱼食，自动开战。", "battle-lobby", "coral"],
     ["book", "路亚图鉴", "认识你的水下伙伴。", "go-catalog", "violet"],
+    ...(IS_STUDY
+      ? []
+      : [["camera", "钓友圈", "晒鱼获，聊路亚搭配。", "go-club", "sky"]]),
   ]
     .map(
       ([i, t, d, a, c]) =>
@@ -459,10 +481,25 @@ function petDetails(p: Pet) {
       p.route === "normal"
         ? "还没选定培养路线"
         : `${TRAITS[p.route].name}研究 ${p.points}/3`;
-  return `<section class="pet-details"><div class="pet-details-head"><div><span class="eyebrow">YOUR COMPANION</span><h2>${esc(p.name)}</h2><p>${SPECIES[p.species].name} · ${sizeGroup(p)} · ${p.source}</p></div><button class="icon-btn" data-action="rename-pet" aria-label="修改伙伴名字">✎</button></div><div class="pet-measure"><strong>${lengthOf(p)}<small> cm</small></strong>${badge(stageOf(p), "gold")}${badge(TRAITS[p.trait].name, "violet")}</div><div class="growth-label"><span>成长 ${p.growth} / 200</span><span>${p.growth < 100 ? "100 解锁竞技" : "已可参加竞技"}</span></div><div class="progress large"><i style="width:${p.growth / 2}%"></i></div><div class="mini-stats"><div><strong>${st.attack}</strong><span>攻击</span></div><div><strong>${st.defense}</strong><span>防御</span></div><div><strong>${st.speed}</strong><span>速度</span></div><div><strong>${st.hp}</strong><span>体力</span></div></div><div class="route-info"><span class="route-dots">${[1, 2, 3].map((i) => `<i class="${p.points >= i ? "filled" : ""}" style="--accent:${TRAITS[p.route].color}"></i>`).join("")}</span><div><strong>${routeInfo}</strong><p>同路线 3 点觉醒；换路线会从 1 点开始。</p></div></div><div class="button-row">${btn(`${icon("fish")} 喂养伙伴`, "food-bag", "mint")}${btn("变异研究", "mutations", "indigo")}</div>${p.sourceRecordId && S().records.some((r) => r.id === p.sourceRecordId) ? btn("查看原始鱼获记录", "record-detail", "gold", `data-id="${p.sourceRecordId}"`) : ""}${btn("与水域守卫切磋", "battle-lobby", "coral")}<p class="fineprint">${TRAITS[p.trait].desc} 原始记录尺寸不会被养成改写。</p></section>`;
+  return `<section class="pet-details"><div class="pet-details-head"><div><span class="eyebrow">YOUR COMPANION</span><h2>${esc(p.name)}</h2><p>${SPECIES[p.species].name} · ${sizeGroup(p)} · ${p.source}</p></div><button class="icon-btn" data-action="rename-pet" aria-label="修改伙伴名字">✎</button></div><div class="pet-measure"><strong>${lengthOf(p)}<small> cm</small></strong>${badge(stageOf(p), "gold")}${badge(TRAITS[p.trait].name, "violet")}</div><div class="growth-label"><span>成长 ${p.growth} / 200</span><span>${p.growth < 100 ? "100 解锁竞技" : "已可参加竞技"}</span></div><div class="progress large"><i style="width:${p.growth / 2}%"></i></div><div class="mini-stats"><div><strong>${st.attack}</strong><span>攻击</span></div><div><strong>${st.defense}</strong><span>防御</span></div><div><strong>${st.speed}</strong><span>速度</span></div><div><strong>${st.hp}</strong><span>体力</span></div></div><div class="route-info"><span class="route-dots">${[1, 2, 3].map((i) => `<i class="${p.points >= i ? "filled" : ""}" style="--accent:${TRAITS[p.route].color}"></i>`).join("")}</span><div><strong>${routeInfo}</strong><p>同路线 3 点觉醒，换路线从 1 点开始。${p.growth >= 200 ? ((p.adultCm ?? 0) >= 60 ? "体长已达上限。" : "满级后继续投喂，额外体长 " + (p.adultCm ?? 0) + " / 60 cm。") : ""}</p></div></div><div class="button-row">${btn(`${icon("fish")} 喂养伙伴`, "food-bag", "mint")}${btn("变异研究", "mutations", "indigo")}</div>${p.sourceRecordId && S().records.some((r) => r.id === p.sourceRecordId) ? btn("查看原始鱼获记录", "record-detail", "gold", `data-id="${p.sourceRecordId}"`) : ""}${btn("与水域守卫切磋", "battle-lobby", "coral")}<p class="fineprint">${TRAITS[p.trait].desc} 原始记录尺寸不会被养成改写。</p></section>`;
 }
+const tricks = {
+  loop: ["绕圈", "正在穿越泡泡圈。"],
+  leap: ["跃水", "冲向水面，甩出一串水花！"],
+  chase: ["追光", "正在追逐金色光点。"],
+  school: ["集结", "召来了鱼群，一起环游。"],
+};
 function tankPage() {
-  return `${heading("A WORLD THAT GROWS WITH YOU", "我的赛博鱼缸", "从实拍鱼获到像素伙伴，每一尾都有自己的大小与成长。", btn("切换水域", "go-maps", "indigo"))}<div class="tank-layout"><div>${theatre("large-theatre")}<div class="tank-interaction"><span id="tank-feedback" role="status">点一下鱼，看看它会好奇靠近还是转身躲开。</span><div class="button-row">${btn("逗逗伙伴", "tease-fish", "indigo")}${btn(`投喂 · ${FOODS[selectedFood].name}`, "quick-feed", "gold", S().meal ? "disabled" : "")}</div><small>鱼群会争食，成长按实际吃到的颗粒分配；每份至少吃到3粒可推进变异。</small></div><div class="tank-actions">${btn("鱼食背包", "food-bag", "mint")}${btn("拍鱼入缸", "record-photo", "coral")}${btn("前往钓场", "go-fishing", "gold")}</div></div>${petDetails(pet())}</div>${sectionHead("MEET YOUR CREW", `我的鱼群 <small>${S().pets.length} 尾</small>`, btn("鱼获入缸", "go-journal", "indigo"))}<div class="pet-grid">${S().pets.map(petCard).join("")}</div>`;
+  return `${heading("A WORLD THAT GROWS WITH YOU", "我的赛博鱼缸", "从实拍鱼获到像素伙伴，每一尾都有自己的大小与成长。", btn("切换水域", "go-maps", "indigo"))}<div class="tank-layout"><div>${theatre("large-theatre")}<div class="tank-interaction"><span id="tank-feedback" role="status">点鱼试试五种反应，点水面让鱼群靠过来。</span><div class="button-row">${btn("逗逗伙伴", "tease-fish", "indigo")}${btn(`投喂 · ${FOODS[selectedFood].name}`, "quick-feed", "gold", S().meal ? "disabled" : "")}</div><div class="tricks">${Object.entries(
+    tricks,
+  )
+    .map(
+      ([k, v]) =>
+        `<button data-action="trick" data-key="${k}">${v[0]}</button>`,
+    )
+    .join(
+      "",
+    )}</div><small>每吃一粒就长大。单次吃到 3 粒可推进变异，同路线 3 点觉醒。</small></div><div class="tank-actions">${btn("鱼食背包", "food-bag", "mint")}${btn("拍鱼入缸", "record-photo", "coral")}${btn("前往钓场", "go-fishing", "gold")}</div></div>${petDetails(pet())}</div>${sectionHead("MEET YOUR CREW", `我的鱼群 <small>${S().pets.length} 尾</small>`, btn("鱼获入缸", "go-journal", "indigo"))}<div class="pet-grid">${S().pets.map(petCard).join("")}</div>`;
 }
 async function engineClass(host: HTMLElement) {
   host.textContent = "正在载入像素水域…";
@@ -489,6 +526,7 @@ async function mountTank() {
     onFish: (id) => {
       mutate((s) => (s.selected = id), false);
       refreshPetUI();
+      showMood();
     },
     onMeal: (id, eaters) => {
       try {
@@ -501,6 +539,16 @@ async function mountTank() {
     },
   });
 }
+function showMood() {
+  const m = document.getElementById("game-canvas")?.dataset.fishMood ?? "";
+  const feedback = document.getElementById("tank-feedback");
+  if (feedback && !S().meal)
+    feedback.textContent =
+      pet().name +
+      (m === "dart"
+        ? "甩尾转身，躲开了！"
+        : (tricks[m as keyof typeof tricks]?.[1] ?? "好奇地游了过来。"));
+}
 function refreshPetUI() {
   const detail = document.querySelector(".pet-details");
   if (detail) detail.outerHTML = petDetails(pet());
@@ -511,7 +559,7 @@ function refreshPetUI() {
   if (feedback)
     feedback.textContent = meal
       ? `${FOODS[meal.food].name} · ${FOOD_EFFECTS[meal.food].caption}`
-      : "点一下鱼，它会好奇靠近，或转身躲开。";
+      : "点鱼试试五种反应，点水面让鱼群靠过来。";
   // The bag can be reopened during a feeding. Update it in place so that
   // finishing a meal, selecting or restocking doesn't reset scroll or focus.
   for (const selector of modalRoot.querySelectorAll<HTMLButtonElement>(
@@ -671,14 +719,26 @@ function spotForm(p: Partial<Spot> = {}) {
     `<form id="spot-form" data-id="${p.id ?? ""}"><label>钓点名称<input name="name" maxlength="40" required value="${esc(p.name ?? "")}" placeholder="例如：桥下的芦苇湾"></label><div class="form-row"><label>纬度<input name="lat" type="number" step="any" min="-90" max="90" required value="${p.lat ?? ""}"></label><label>经度<input name="lng" type="number" step="any" min="-180" max="180" required value="${p.lng ?? ""}"></label></div><label>水深、结构与备注<textarea name="note" maxlength="200" rows="3">${esc(p.note ?? "")}</textarea></label><div class="button-row"><button class="pixel-btn mint" type="submit">保存钓点</button>${p.id ? btn("删除钓点", "delete-spot", "coral", `data-id="${p.id}"`) : btn("取消", "close-modal")}</div></form>`,
   );
 }
+function rigBand(s: State) {
+  const t = rig(s.equipped);
+  return `<section class="rig-band"><div>${Object.values(s.equipped)
+    .map(
+      (k) =>
+        `<span>${gearArt(k)}<small>${GEAR[k].name.split("·").at(-1)}</small></span>`,
+    )
+    .join("")}</div>
+  <a href="#/gear" class="pixel-btn mint">调整路亚搭配</a>
+  <p>${t.charge / 1000}s 满蓄力 · ${t.fast ? "水滴轮快收" : "纺车轮稳收"} ${t.target} 次 · ${t.motion.label}诱鱼</p></section>`;
+}
 function fishingPage() {
   const s = S(),
     b = gearBonus(s);
+  const tackle = rig(s.equipped);
   castId = id();
   lastCatch = null;
   catchSettled = false;
   fishingStatus = undefined;
-  return `${heading("CAST A LINE. CATCH A MOMENT.", "像素钓场", `${MAPS[s.activeMap].name} · 抛投、等口、扬竿，在绿区稳稳收线。`, btn("换个水域", "go-maps", "indigo"))}<div class="fishing-layout"><section><div class="fishing-theatre"><div id="game-canvas" class="game-canvas" role="img" aria-label="可操控的像素钓鱼游戏"></div><span class="game-engine-badge">${MAPS[s.activeMap].en}</span></div><div class="fishing-controls" aria-live="polite"><div><h2 id="fishing-title">水面安静，准备抛投</h2><p id="fishing-hint">按住抛投，再松开。或按空格快速抛投。</p></div><div class="reel-score"><span id="hit-count">◆ 0 / 3</span><span id="miss-count">张力 0 / 3</span></div><button id="fishing-action" class="pixel-btn gold wide" data-action="fish-action">按住抛投 · 松开出竿</button><div id="catch-result"></div></div></section><aside class="game-guide"><span class="eyebrow">FIELD GUIDE / 01</span><h2>把握每一次咬口。</h2><ol><li><span>01</span><div><strong>抛投入水</strong><p>按住按钮蓄力，松开将拟饵送入水中。</p></div></li><li><span>02</span><div><strong>及时扬竿</strong><p>出现咬口提示后，在 2.2 秒内扬竿。</p></div></li><li><span>03</span><div><strong>绿区收线</strong><p>金色游标进入薄荷绿区时点击，成功 3 次即可钓获。</p></div></li></ol><div class="guide-gear"><h3>${GEAR[s.equipped.rod].name}</h3><p>游戏承载 ${RODS[s.equipped.rod]?.capacity} cm · ${rodReady(s) ? "完好" : "已断裂"}</p><p>绿区宽度 +${Math.round(b.control * 100)}%</p><p>奖励金币 +${b.coins}</p><a href="#/gear" class="text-link">调整路亚搭配</a></div><div class="possible-fish"><h3>可能遇见</h3>${MAPS[s.activeMap].species.map((k) => `<div>${fishImage({ species: k })}<span>${SPECIES[k].name}</span></div>`).join("")}</div><p class="fineprint">失误3次或超时会脱钩。鱼大于鱼竿承载且收线失误3次，会断竿；普通脱钩不损坏鱼竿。承载为游戏平衡值。</p></aside></div>`;
+  return `${heading("CAST A LINE. CATCH A MOMENT.", "像素钓场", `${MAPS[s.activeMap].name} · 抛投、等口、扬竿，在绿区稳稳收线。`, btn("换个水域", "go-maps", "indigo"))}<div class="fishing-layout"><section>${rigBand(s)}<div class="fishing-theatre"><div id="game-canvas" class="game-canvas" role="img" aria-label="可操控的像素钓鱼游戏"></div><span class="game-engine-badge">${MAPS[s.activeMap].en}</span></div><div class="fishing-controls" aria-live="polite"><div><h2 id="fishing-title">水面安静，准备抛投</h2><p id="fishing-hint">按住抛投，再松开。或按空格快速抛投。</p></div><div class="reel-score"><span id="hit-count">◆ 0 / ${tackle.target}</span><span id="miss-count">张力 0 / 3</span></div><button id="fishing-action" class="pixel-btn gold wide" data-action="fish-action">按住抛投 · 松开出竿</button><div id="catch-result"></div></div></section><aside class="game-guide"><span class="eyebrow">FIELD GUIDE / 01</span><h2>把握每一次咬口。</h2><ol><li><span>01</span><div><strong>抛投入水</strong><p>按住蓄力，松开出竿。${tackle.motion.hint}。</p></div></li><li><span>02</span><div><strong>及时扬竿</strong><p>出现咬口提示后，在 ${tackle.windowMs / 1000} 秒内扬竿。</p></div></li><li><span>03</span><div><strong>绿区收线</strong><p>金色游标进入薄荷绿区时点击，成功 ${tackle.target} 次即可钓获。</p></div></li></ol><div class="guide-gear"><h3>${GEAR[s.equipped.rod].name}</h3><p>游戏承载 ${RODS[s.equipped.rod]?.capacity} cm · ${rodReady(s) ? "完好" : "已断裂"}</p><p>绿区宽度 +${Math.round(b.control * 100)}%</p><p>奖励金币 +${b.coins}</p><p>${GEAR[s.equipped.reel].name} · ${GEAR[s.equipped.lure].name}</p></div><div class="possible-fish"><h3>可能遇见</h3>${MAPS[s.activeMap].species.map((k) => `<div>${fishImage({ species: k })}<span>${SPECIES[k].name}</span></div>`).join("")}</div><p class="fineprint">失误3次或超时会脱钩。鱼大于鱼竿承载且收线失误3次，会断竿；普通脱钩不损坏鱼竿。承载为游戏平衡值。</p></aside></div>`;
 }
 async function mountFishing() {
   const revision = engineLoadRevision;
@@ -745,7 +805,8 @@ function updateFishingUI(s: FishingStatus) {
   if (!title || !hint || !action) return;
   title.textContent = s.title;
   hint.textContent = s.hint;
-  document.querySelector("#hit-count")!.textContent = `◆ ${s.hits} / 3`;
+  document.querySelector("#hit-count")!.textContent =
+    `◆ ${s.hits} / ${rig(S().equipped).target}`;
   document.querySelector("#miss-count")!.textContent = `张力 ${s.misses} / 3`;
   action.textContent = {
     ready:
@@ -753,14 +814,14 @@ function updateFishingUI(s: FishingStatus) {
         ? `蓄力 ${Math.round(s.charge * 100)}% · 松开出竿`
         : "按住抛投 · 松开出竿",
     casting: "抛投中…",
-    waiting: "等待咬口…",
+    waiting: rig(S().equipped).motion.action + " · 诱鱼",
     bite: "咬口！立即扬竿",
     reeling: "绿区收线",
     success: "再来一竿",
     failed: "重新抛投",
     broken: "鱼竿已断 · 前往装备墙",
   }[s.phase];
-  action.disabled = ["casting", "waiting"].includes(s.phase);
+  action.disabled = s.phase === "casting";
   action.classList.toggle("mint", s.phase === "reeling");
   action.classList.toggle("coral", s.phase === "bite");
   action.dataset.phase = s.phase;
@@ -787,7 +848,7 @@ function updateCoins() {
 function gearPage() {
   const s = S(),
     b = gearBonus(s);
-  return `${heading("YOUR TOOLS. YOUR STYLE.", "像素装备墙", "八款路亚竿、纺车轮、水滴轮与拟饵。竿型、握把和承载各有区别；品牌为游戏原创设定。")}<section class="loadout"><div><span class="eyebrow">CURRENT LOADOUT</span><h2>今天，用这套。</h2><p>完好装备可以随时切换；断竿后需花金币补购。</p></div><div class="equipped-slots">${(
+  return `<div class="gear-return"><a class="pixel-btn gold" href="#/fishing">← 返回钓场</a><button type="button" data-action="jump-shop" class="text-link">选竿轮饵 ↓</button><a class="text-link" href="#/home">发现</a></div>${heading("YOUR TOOLS. YOUR STYLE.", "像素装备墙", "八款路亚竿、纺车轮、水滴轮与拟饵。竿型、握把和承载各有区别；品牌为游戏原创设定。")}<section id="room"></section><section class="loadout"><div><span class="eyebrow">CURRENT LOADOUT</span><h2>今天，用这套。</h2><p>完好装备可以随时切换；断竿后需花金币补购。</p></div><div class="equipped-slots">${(
     ["rod", "reel", "lure"] as GearSlot[]
   )
     .map((slot) => {
@@ -827,7 +888,7 @@ function journalPage() {
   const list = S().records.filter(
     (r) => journalFilter === "all" || r.source === journalFilter,
   );
-  return `${heading("EVERY CATCH HAS A STORY", "鱼获手记", "用相机留住真实鱼获，也把像素钓场的惊喜带回来。", btn(`${icon("camera")} 拍照记一笔`, "record-photo", "coral"))}<div class="journal-summary"><div><strong>${S().records.length}</strong><span>累计鱼获</span></div><div><strong>${S().records.filter((r) => r.source === "photo").length}</strong><span>实拍记录</span></div><div><strong>${Object.keys(S().collection).length} / ${speciesKeys.length}</strong><span>记录鱼种</span></div></div><div class="tabs" aria-label="鱼获来源">${[
+  return `${heading("EVERY CATCH HAS A STORY", "鱼获手记", "用相机留住真实鱼获，也把像素钓场的惊喜带回来。", btn(`${icon("camera")} 拍照记一笔`, "record-photo", "coral"))}${IS_STUDY ? "" : `<a class="club-entry" href="#/club">${icon("camera")} 钓友圈 · 晒实拍鱼获，聊钓法 <span>↗</span></a>`}<div class="journal-summary"><div><strong>${S().records.length}</strong><span>累计鱼获</span></div><div><strong>${S().records.filter((r) => r.source === "photo").length}</strong><span>实拍记录</span></div><div><strong>${Object.keys(S().collection).length} / ${speciesKeys.length}</strong><span>记录鱼种</span></div></div><div class="tabs" aria-label="鱼获来源">${[
     ["all", "全部记录"],
     ["photo", "实拍鱼获"],
     ["game", "像素钓场"],
@@ -1080,17 +1141,18 @@ async function handleAction(el: HTMLElement) {
       selectedFood = key as FoodKey;
       refreshPetUI();
       break;
+    case "trick":
     case "tease-fish": {
-      engine?.tease(S().selected);
-      const mood = engine?.scene?.school.fish.find(
-        (f) => f.id === S().selected,
-      )?.mood;
-      const feedback = document.querySelector("#tank-feedback");
-      if (feedback)
-        feedback.textContent =
-          mood === "dart"
-            ? `${pet().name}甩了甩尾巴，转身躲开了！`
-            : `${pet().name}被你吸引，好奇地游了过来。`;
+      if (S().meal) {
+        toast("鱼群正在抢食，等它们吃完吧");
+        break;
+      }
+      if (a === "trick") engine?.scene?.trick(key as keyof typeof tricks);
+      else engine?.tease(S().selected);
+      showMood();
+      const canvas = document.getElementById("game-canvas");
+      if (canvas && canvas.getBoundingClientRect().top < 0)
+        canvas.scrollIntoView({ block: "center" });
       break;
     }
     case "quick-feed":
@@ -1219,6 +1281,11 @@ async function handleAction(el: HTMLElement) {
       go("tank");
       break;
     }
+    case "jump-shop":
+      document
+        .querySelector('.tabs[aria-label="装备类别"]')
+        ?.scrollIntoView({ block: "start" });
+      break;
     case "gear-tab":
       gearFilter = key as typeof gearFilter;
       render();
@@ -1229,7 +1296,7 @@ async function handleAction(el: HTMLElement) {
       break;
     case "equip":
       mutate((s) => buyEquip(s, key as GearKey));
-      toast("装备就绪，钓场与鱼缸共鸣已生效");
+      toast("已装备，点上方「返回钓场」使用。也可在陈列墙上摆放。");
       break;
     case "record-photo":
       recordForm();
@@ -1536,7 +1603,13 @@ document.addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement)
     document.querySelector(".theatre")?.classList.remove("immersive");
 });
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => {
+  const from = route;
+  render();
+  if (from === "gear" && route === "fishing")
+    document.querySelector("#toast")!.classList.remove("show");
+  if (["gear", "fishing", "club"].includes(route)) window.scrollTo(0, 0);
+});
 window.addEventListener("storage", (e) => {
   if (e.key === SAVE_KEY) {
     toast("另一个标签页更新了存档，请刷新后继续，避免覆盖进度");

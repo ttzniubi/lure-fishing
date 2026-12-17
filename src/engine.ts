@@ -1,4 +1,6 @@
 import { landscapeSrc } from "./landscape";
+import { rig, lurePose } from "./rig";
+import { assetUrl } from "./paths";
 import Phaser from "phaser";
 import { Aquarium } from "./aquarium";
 import { FoodDisplay } from "./feeding";
@@ -8,6 +10,7 @@ import { MAP_LOOK, RODS } from "./v2-data";
 import { rodReady } from "./domain";
 import type { FoodKey } from "./data";
 import {
+  TRAITS,
   SPECIES,
   MAPS,
   type TraitKey,
@@ -15,6 +18,7 @@ import {
   type SpeciesKey,
 } from "./data";
 import {
+  mealGrowth,
   fishWidth,
   lengthOf,
   gearBonus,
@@ -109,7 +113,7 @@ class WaterScene extends Phaser.Scene {
   status: FishingStatus = {
     phase: "ready",
     title: "水面安静，准备抛投",
-    hint: "按住抛投，再松开。绿区里收线 3 次。",
+    hint: "按住抛投，松开出竿。",
     hits: 0,
     misses: 0,
     charge: 0,
@@ -121,7 +125,15 @@ class WaterScene extends Phaser.Scene {
   phaseAt = 0;
   biteAt = 0;
   charging = false;
-  lure?: Phaser.GameObjects.Rectangle;
+  lure?: Phaser.GameObjects.Image;
+  reel?: Phaser.GameObjects.Image;
+  get tackle() {
+    return (this.rigInfo ??= rig(this.options.state().equipped));
+  }
+  rigInfo?: ReturnType<typeof rig>;
+  twitchAt = -10000;
+  presentation = false;
+  float = { x: 0, y: 0 };
   line?: Phaser.GameObjects.Graphics;
   ring?: Phaser.GameObjects.Arc;
   chargeBar?: Phaser.GameObjects.Rectangle;
@@ -154,6 +166,18 @@ class WaterScene extends Phaser.Scene {
     const map = this.options.battle?.map ?? this.options.state().activeMap;
     const layer = this.options.mode === "fishing" ? "shore" : "depth";
     this.load.image("water-scene", landscapeSrc(map, layer));
+    if (this.options.mode === "fishing") {
+      const e = this.options.state().equipped;
+      this.load.image(
+        "reel",
+        assetUrl(
+          "assets/" +
+            (e.reel === "baitcaster" ? "baitcaster-g03" : "spinning") +
+            ".png",
+        ),
+      );
+      this.load.image("bait", assetUrl("assets/" + e.lure + ".png"));
+    }
     this.load.on("loaderror", () =>
       console.warn("水域背景暂未加载，正在使用备用底色"),
     );
@@ -283,8 +307,33 @@ class WaterScene extends Phaser.Scene {
     image.setData("petId", p.id);
     return image;
   }
+  tankWidth(length: number) {
+    return 60 + 490 * (1 - Math.exp(-length / 86));
+  }
+  toy?: Phaser.GameObjects.Graphics;
+  trick(kind: import("./aquarium").Trick, x = 400, y = 254) {
+    if (!this.ready || this.options.mode !== "tank" || this.school.meal) return;
+    this.school.trick(this.options.state().selected, kind, x, y);
+    this.game.canvas.parentElement!.dataset.fishMood = kind;
+    this.splash(x, y, kind === "chase" ? 0xffc463 : 0x8cf6fb, 10);
+  }
   createTank() {
     this.background(this.options.state().activeMap);
+    this.toy = this.add.graphics().setDepth(13);
+    this.input.on(
+      "pointerdown",
+      (p: Phaser.Input.Pointer, objects: unknown[]) => {
+        if (
+          this.options.mode === "tank" &&
+          objects.length === 0 &&
+          !this.school.meal
+        ) {
+          this.trick("school", p.x, p.y);
+          const msg = document.getElementById("tank-feedback");
+          if (msg) msg.textContent = "水纹扩散，鱼群正在向这里聚拢。";
+        }
+      },
+    );
     this.refreshTank();
   }
   refreshTank() {
@@ -307,7 +356,7 @@ class WaterScene extends Phaser.Scene {
     this.school.fish = this.school.fish.filter((f) => ids.has(f.id));
     pets.forEach((p, i) => {
       // A fixed length scale keeps the same fish recognizable if the school changes.
-      const width = 60 + 490 * (1 - Math.exp(-lengthOf(p) / 86));
+      const width = this.tankWidth(lengthOf(p));
       let f = this.fish.find((f) => f.getData("petId") === p.id);
       let body = this.school.fish.find((f) => f.id === p.id);
       if (!body) {
@@ -318,6 +367,16 @@ class WaterScene extends Phaser.Scene {
         }
       }
       body.width = width;
+      if (f && f.getData("form") !== p.trait) {
+        this.floatText(
+          f.x,
+          f.y - 45,
+          "觉醒 · " + TRAITS[p.trait].name,
+          0xffdf76,
+        );
+        this.splash(f.x, f.y, rgba(TRAITS[p.trait].color), 24);
+        f.setData("bornAt", this.elapsed);
+      }
       if (!f) {
         f = this.petSprite(p, body.x, body.y).setDepth(10);
         f.setInteractive({ useHandCursor: true });
@@ -327,6 +386,7 @@ class WaterScene extends Phaser.Scene {
         });
         this.fish.push(f);
       }
+      f.setData("form", p.trait);
       f.setDisplaySize(width, width / 2);
       f.setData("textureBase", this.textureFor(p.species, p.trait, true));
       f.setData("cadence", Math.round(169 - SPECIES[p.species].speed * 4));
@@ -341,7 +401,15 @@ class WaterScene extends Phaser.Scene {
     this.floatText(
       f.x,
       f.y - 40,
-      mood === "dart" ? "!" : "?",
+      mood === "dart"
+        ? "!"
+        : mood === "loop"
+          ? "回旋"
+          : mood === "leap"
+            ? "跃水"
+            : mood === "chase"
+              ? "追光"
+              : "?",
       mood === "dart" ? 0xf38c80 : 0xf1d584,
     );
     this.game.canvas.parentElement!.dataset.fishMood = mood ?? "";
@@ -374,9 +442,57 @@ class WaterScene extends Phaser.Scene {
       delta / 1000,
       this.options.state().settings.reducedMotion,
     );
+    this.toy?.clear();
+    const state = this.options.state(),
+      meal = state.meal,
+      hostEl = this.game.canvas.parentElement!;
     this.fish.forEach((f, i) => {
       const b = this.school.fish.find((b) => b.id === f.getData("petId"))!;
       f.setPosition(Math.round(b.x), Math.round(b.y));
+      const act = b.play;
+      if (act) {
+        if (act.kind === "chase") {
+          this.toy!.fillStyle(0xffb756, 0.32)
+            .fillCircle(b.tx, b.ty, 16)
+            .fillStyle(0xffed88)
+            .fillRect(b.tx - 7, b.ty - 7, 14, 14)
+            .fillStyle(0xffffff)
+            .fillRect(b.tx - 3, b.ty - 5, 5, 5);
+        } else if (act.kind === "leap" && !f.getData("breach") && b.y < 155) {
+          this.splash(b.x, 135, 0xa1f4ff, 20);
+          f.setData("breach", true);
+        } else if (act.kind === "school" && i === 0) {
+          this.toy!.lineStyle(3, 0x8ff7ec, 0.65).strokeEllipse(
+            act.cx,
+            act.cy,
+            42 + (this.elapsed % 850) / 6,
+            19 + (this.elapsed % 850) / 13,
+          );
+        } else if (act.kind === "loop") {
+          this.toy!.lineStyle(3, 0xfad578, 0.65)
+            .strokeCircle(b.x - 6, b.y - 20, 6)
+            .strokeCircle(b.x + 14, b.y - 32, 10);
+        }
+      } else f.setData("breach", false);
+      const pulse = Math.max(
+        0,
+        1 - (this.elapsed - (f.getData("biteAt") ?? -5000)) / 256,
+      );
+      const glow = Math.max(
+        0,
+        1 - (this.elapsed - (f.getData("bornAt") ?? -5000)) / 1350,
+      );
+      const scale = state.settings.reducedMotion
+        ? 1
+        : 1 + 0.06 * pulse + 0.13 * Math.sin(glow * Math.PI);
+      if (glow > 0)
+        this.toy!.lineStyle(4, 0xffdf80, glow).strokeEllipse(
+          b.x,
+          b.y,
+          b.width * (1.2 - glow * 0.25),
+          b.width * (1.2 - glow * 0.25) * 0.65,
+        );
+      f.setDisplaySize(b.width * scale, b.width * scale * 0.5);
       if (Math.abs(b.vx) > 3) f.setFlipX(b.vx < 0);
       f.setAngle(
         this.options.state().settings.reducedMotion
@@ -392,11 +508,26 @@ class WaterScene extends Phaser.Scene {
           ];
       const name = f.getData("textureBase") + (frame ? "-f" + frame : "");
       if (f.texture.key !== name) f.setTexture(name);
-      if (
-        b.mood === "munch" &&
-        f.getData("lastMunch") !== this.school.eaten.length
-      ) {
-        f.setData("lastMunch", this.school.eaten.length);
+      if (meal && b.bites && f.getData("lastMunch") !== b.bites) {
+        const pet = state.pets.find((p) => p.id === b.id)!;
+        const projected = mealGrowth(state, pet, meal.food, b.bites / 12);
+        b.width = this.tankWidth(projected.length);
+        f.setData("lastMunch", b.bites);
+        f.setData("biteAt", this.elapsed);
+        const cm = projected.length.toFixed(1);
+        hostEl.dataset.liveLength = cm;
+        const readout = hostEl
+          .closest(".theatre")
+          ?.querySelector(".meal-tracker");
+        if (readout)
+          readout.textContent =
+            pet.name + " · " + cm + " cm · 吃到 " + b.bites + " 粒";
+        if (b.id === state.selected) {
+          const measure = document.querySelector(".pet-measure strong");
+          if (measure) measure.textContent = cm + " cm";
+        }
+        if (b.bites === 1 || b.bites % 4 === 0)
+          this.floatText(b.x, b.y - 35, cm + " cm", 0x85ffcd);
         this.splash(
           f.x + (f.flipX ? -1 : 1) * f.displayWidth * 0.3,
           f.y,
@@ -418,6 +549,8 @@ class WaterScene extends Phaser.Scene {
     host.dataset.eaten = String(this.school.eaten.length);
     if (result) {
       this.flushMeal();
+      const readout = host.closest(".theatre")?.querySelector(".meal-tracker");
+      if (readout) readout.textContent = "点鱼互动 · 点水面召集鱼群";
       host.dataset.feeding = "false";
       this.foodDisplay?.destroy();
       this.foodDisplay = undefined;
@@ -445,9 +578,23 @@ class WaterScene extends Phaser.Scene {
     this.line = this.add.graphics().setDepth(15);
     this.trail = this.add.graphics().setDepth(16);
     this.rodArt = this.add.graphics().setDepth(18);
+    const e = this.options.state().equipped;
+    const host = this.game.canvas.parentElement!;
+    Object.assign(host.dataset, {
+      rod: e.rod,
+      reel: e.reel,
+      lure: e.lure,
+      rodLength: String(this.tackle.length),
+    });
+    this.status.hint =
+      "按住抛投再松开，绿区收线 " + this.tackle.target + " 次。";
+    this.reel = this.add
+      .image(211, 255, "reel")
+      .setDisplaySize(47, this.tackle.fast ? 32 : 43)
+      .setDepth(21);
     this.lure = this.add
-      .rectangle(275, 185, 15, 8, 0xffc146)
-      .setStrokeStyle(2, 0x2c1e32)
+      .image(275, 185, "bait")
+      .setDisplaySize(55, 48)
       .setDepth(20);
     this.actor = this.add.container(180, 265).setDepth(17);
     // Hand-pixelled angler. The rod arm is articulated separately at the shoulder.
@@ -759,24 +906,91 @@ class WaterScene extends Phaser.Scene {
       .lineBetween(185, 253 + bob, base.x, base.y)
       .lineStyle(8, 0xffbb76)
       .lineBetween(185, 253 + bob, base.x, base.y);
-    const art = this.rodArt!.clear().lineStyle(4, rgba(rod.color));
-    art.beginPath();
-    art.moveTo(base.x, base.y);
-    for (let i = 1; i <= (broken ? 5 : 12); i++) {
-      const bend =
+    const rig = this.tackle;
+    const art = this.rodArt!.clear();
+    const xy = (t: number) => {
+      const flex =
         phase === "reeling"
-          ? Math.pow(i / 12, 3) * (16 + this.status.misses * 8)
-          : 0;
-      this.tip = {
-        x: base.x + Math.cos(angle) * i * 9,
-        y: base.y + Math.sin(angle) * i * 9 + bend,
+          ? rig.bend * (1 + this.status.misses * 0.28)
+          : phase === "casting"
+            ? -rig.bend * Math.sin(Math.PI * this.castProgress.value)
+            : this.charging
+              ? this.status.charge * rig.bend * 0.42
+              : 0;
+      return {
+        x: base.x + Math.cos(angle) * rig.length * t,
+        y:
+          base.y +
+          Math.sin(angle) * rig.length * t +
+          Math.pow(Math.max(0, t), 3) * flex,
       };
-      art.lineTo(this.tip.x, this.tip.y);
+    };
+    const stroke = (a: number, b: number, w: number, c: number) => {
+      const from = xy(a),
+        to = xy(b);
+      art.lineStyle(w, c).lineBetween(from.x, from.y, to.x, to.y);
+    };
+    const n = broken ? 5 : 16;
+    // Dark keyline, tapered blank, ferrules, line guides and the two handle styles.
+    for (const border of [true, false])
+      for (let i = 0; i < n; i++) {
+        const w = Math.max(2, rig.stroke * (1 - i / 20));
+        stroke(
+          i / 16,
+          (i + 1) / 16,
+          w + (border ? 3 : 0),
+          border ? 0x111827 : rgba(rod.color),
+        );
+      }
+    stroke(-0.3, 0.14, 12, 0x15162c);
+    stroke(-0.3, rod.style === "cork" ? 0 : -0.2, 8, rgba(rod.handle));
+    stroke(-0.085, 0.1, 8, rgba(rod.handle));
+    stroke(-0.31, -0.28, 12, rgba(rod.color));
+    for (let i = 3; i <= n; i += 3) {
+      stroke((i - 0.24) / 16, i / 16, 7, 0xffdb89);
+      const a = xy(i / 16);
+      art
+        .lineStyle(2, 0x17223a)
+        .strokeCircle(a.x, a.y + (rig.fast ? -4 : 4), 3);
+      if (this.options.state().equipped.rod === "travelrod")
+        stroke(i / 16, (i + 0.34) / 16, 6, 0x395577);
     }
-    art.strokePath();
-    art
-      .lineStyle(6, rgba(rod.handle))
-      .lineBetween(199, 264 + bob, 216, 253 + bob);
+    this.tip = xy(n / 16);
+    const seat = xy(0.09);
+    this.reel
+      ?.setPosition(
+        seat.x + (rig.fast ? -7 : 5),
+        seat.y + (rig.fast ? -10 : 13),
+      )
+      .setRotation(angle * 0.56);
+    const bait = this.lure!;
+    bait.setVisible(!broken);
+    if (phase === "ready") {
+      bait
+        .setPosition(
+          this.tip.x + (moving ? Math.sin(this.elapsed / 430) * 6 : 0),
+          this.tip.y + 63,
+        )
+        .setAngle(42);
+    } else if (phase === "waiting" || phase === "bite" || phase === "reeling") {
+      const pose = lurePose(
+        this.options.state().equipped.lure,
+        this.elapsed - this.phaseAt,
+        this.elapsed - this.twitchAt,
+        rig.motion.depth,
+      );
+      const pull = phase === "reeling" ? this.status.hits / rig.target : 0;
+      const tx = this.float.x + (272 - this.float.x) * pull,
+        ty = this.float.y - pull * 47;
+      const swim = phase === "waiting" && moving;
+      bait
+        .setPosition(
+          tx + (swim ? pose.x : 0),
+          ty + (swim ? pose.y : rig.motion.depth),
+        )
+        .setAngle(swim ? pose.angle : -15);
+      this.ring?.setPosition(bait.x, bait.y);
+    }
     if (this.line && this.lure) {
       this.line.clear();
       if (!broken) {
@@ -807,14 +1021,41 @@ class WaterScene extends Phaser.Scene {
     if (phase === "ready") {
       if (this.charging) this.releaseCast();
       else this.cast(0.65);
+    } else if (phase === "waiting") {
+      const vib = this.options.state().equipped.lure === "vib";
+      if (this.elapsed - this.twitchAt < 480) return;
+      this.twitchAt = this.elapsed;
+      if (vib && this.elapsed - this.phaseAt < 1150) {
+        this.status.hint = "还在下沉，等到底后再提竿";
+        this.emit();
+        return;
+      }
+      if (!this.presentation)
+        this.biteAt = Math.max(
+          this.elapsed + 440,
+          this.biteAt - (vib ? 1150 : 520),
+        );
+      this.presentation = true;
+      this.status.title = this.tackle.motion.label + "成功 · 诱鱼加成";
+      this.status.hint = "收线绿区增加，准备扬竿";
+      this.splash(this.lure!.x, this.lure!.y, this.tackle.motion.color, 8);
+      this.emit();
     } else if (phase === "bite") {
       this.status.phase = "reeling";
       this.status.title = this.status.overload
         ? "巨物上钩！张力失控可能断竿"
         : "稳住！在薄荷绿区内收线";
-      this.status.hint = "点击收线，或按空格；连续命中 3 次。";
+      this.status.hint =
+        "点击收线或按空格，命中 " + this.tackle.target + " 次。";
       this.phaseAt = this.elapsed;
-      this.status.zoneWidth = 0.19 + gearBonus(this.options.state()).control;
+      this.status.zoneWidth =
+        0.19 +
+        gearBonus(this.options.state()).control +
+        (this.presentation
+          ? this.options.state().equipped.lure === "spoon"
+            ? 0.09
+            : 0.045
+          : 0);
       this.status.zone = 0.3 + Math.random() * 0.4;
       this.bar?.setVisible(true);
       this.emit();
@@ -824,7 +1065,7 @@ class WaterScene extends Phaser.Scene {
         this.status.zoneWidth / 2;
       if (good) {
         this.status.hits++;
-        this.status.title = `漂亮！收线 ${this.status.hits}/3`;
+        this.status.title = `漂亮！收线 ${this.status.hits}/${this.tackle.target}`;
         this.options.onHit?.();
         if (!this.options.state().settings.reducedMotion)
           this.cameras.main.flash(100, 66, 200, 181, false);
@@ -835,7 +1076,7 @@ class WaterScene extends Phaser.Scene {
           this.cameras.main.shake(100, 0.004);
         this.options.onHit?.();
       }
-      if (this.status.hits >= 3) this.finish(true);
+      if (this.status.hits >= this.tackle.target) this.finish(true);
       else if (this.status.misses >= 3) this.finish(false, true);
       else {
         this.status.zone = 0.25 + Math.random() * 0.5;
@@ -849,13 +1090,16 @@ class WaterScene extends Phaser.Scene {
   }
   cast(charge: number) {
     if (this.status.phase !== "ready") return;
+    this.chargeBar?.setVisible(false);
     this.status.phase = "casting";
     this.status.title = "拟饵划过水面…";
     this.status.hint = "等待咬口提示，再及时扬竿。";
     this.phaseAt = this.elapsed;
     this.catchInfo = rollCatch(this.options.state().activeMap);
-    const tx = 370 + 220 * charge,
+    const tx = 370 + this.tackle.distance * charge,
       ty = 290 + 66 * charge;
+    this.float = { x: tx, y: ty };
+    this.lure?.setAngle(0);
     this.status.overload =
       this.catchInfo.length >
       (RODS[this.options.state().equipped.rod]?.capacity ?? 999);
@@ -874,7 +1118,7 @@ class WaterScene extends Phaser.Scene {
         );
         this.trail
           ?.clear()
-          .lineStyle(2, 0xf7d99c, 0.45)
+          .lineStyle(2, this.tackle.motion.color, 0.78)
           .lineBetween(
             this.lure!.x - 14,
             this.lure!.y - 3,
@@ -888,7 +1132,13 @@ class WaterScene extends Phaser.Scene {
         this.status.phase = "waiting";
         this.status.title = "拟饵入水，等待咬口";
         this.phaseAt = this.elapsed;
-        this.biteAt = this.elapsed + 1800 + Math.random() * 2200;
+        this.biteAt =
+          this.elapsed + this.tackle.motion.wait + Math.random() * 1800;
+        this.status.hint = this.tackle.motion.hint + "，也可以等口";
+        this.status.title =
+          this.options.state().equipped.lure === "vib"
+            ? "VIB 正在下沉…"
+            : "拟饵入水，等待咬口";
         this.ring = this.add
           .circle(tx, ty, 10, 0x000000, 0)
           .setStrokeStyle(2, 0xa6e3f1, 0.7)
@@ -972,8 +1222,22 @@ class WaterScene extends Phaser.Scene {
     if (this.options.mode !== "fishing") return;
     this.animateAngler();
     if (this.charging) {
-      this.status.charge = Math.min(1, (this.elapsed - this.phaseAt) / 1200);
+      this.status.charge = Math.min(
+        1,
+        (this.elapsed - this.phaseAt) / this.tackle.charge,
+      );
       this.chargeBar?.setSize(this.status.charge * 180, 10);
+    }
+    if (
+      this.status.phase === "waiting" &&
+      this.options.state().equipped.lure === "vib" &&
+      this.elapsed - this.phaseAt >= 1150 &&
+      !this.presentation &&
+      this.status.title !== "已触底 · 提竿跳底"
+    ) {
+      this.status.title = "已触底 · 提竿跳底";
+      this.status.hint = "现在提竿会加快咬口";
+      this.emit();
     }
     if (this.status.phase === "waiting" && this.elapsed >= this.biteAt) {
       this.status.phase = "bite";
@@ -982,17 +1246,21 @@ class WaterScene extends Phaser.Scene {
         ? "巨物咬口！立刻扬竿"
         : "咬口！立刻扬竿";
       this.splash(this.lure!.x, this.lure!.y, 0xd8efe1, 20);
-      this.status.hint = "2.2 秒内点击扬竿";
+      this.status.hint = this.tackle.windowMs / 1000 + " 秒内点击扬竿";
       this.options.onHit?.();
       if (!this.options.state().settings.reducedMotion)
         this.cameras.main.flash(140, 241, 189, 74, false);
       this.emit();
     }
-    if (this.status.phase === "bite" && this.elapsed - this.phaseAt > 2200)
+    if (
+      this.status.phase === "bite" &&
+      this.elapsed - this.phaseAt > this.tackle.windowMs
+    )
       this.finish(false);
     if (this.status.phase === "reeling") {
       this.status.marker =
-        0.5 + 0.48 * Math.sin((this.elapsed - this.phaseAt) / 440);
+        0.5 +
+        0.48 * Math.sin((this.elapsed - this.phaseAt) / this.tackle.speed);
       this.zoneRect
         ?.setPosition((this.status.zone - this.status.zoneWidth / 2) * 640, 2)
         .setSize(this.status.zoneWidth * 640, 24);
@@ -1089,7 +1357,8 @@ class WaterScene extends Phaser.Scene {
         stroke: "#182438",
         strokeThickness: 4,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(48);
     this.tweens.add({
       targets: t,
       y: y - 55,

@@ -1421,107 +1421,313 @@ main#main {
   border-color: #467b68;
   box-shadow: 0 2px 0 #122332;
 }
+.atlas-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: stretch;
+  margin-bottom: 30px;
+}
 .world-map {
   position: relative;
-  height: 400px;
-  background:
-    radial-gradient(ellipse at 14% 80%, #245f50aa 0, transparent 35%),
-    radial-gradient(ellipse at 80% 20%, #4d3c71aa 0, transparent 40%),
-    radial-gradient(ellipse at 75% 85%, #8a4d4c66 0, transparent 30%), #132b3d;
-  border: 2px solid #436477;
-  overflow: hidden;
-  margin-bottom: 27px;
-  background-size: auto;
+  isolation: isolate;
+  aspect-ratio: 1;
+  background: #06203d;
+  border: 2px solid #497397;
+  box-shadow: 0 5px #07121e;
+  align-self: center;
 }
-.world-map:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: 0.2;
-  background-image:
-    linear-gradient(#5e7e9a44 1px, transparent 1px),
-    linear-gradient(90deg, #5e7e9a44 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-.world-map > svg {
+.world-map > img {
+  pointer-events: none;
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: 0.5;
-}
-.world-copy {
-  position: absolute;
-  top: 22px;
-  left: 26px;
-  max-width: 250px;
-  pointer-events: none;
-}
-.world-copy h2 {
-  font-size: 20px;
-}
-.world-copy .eyebrow {
-  font-size: 8px;
-  color: #8da9b9;
+  image-rendering: pixelated;
+  z-index: -1;
 }
 .world-node {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 90px;
-  height: 70px;
-  border: 2px solid var(--accent);
-  background: #1a2b40;
-  box-shadow: 4px 4px 0 #0d1926;
-  isolation: isolate;
+  width: 30%;
+  height: 26%;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
 }
-.world-node:active {
-  transform: translate(-50%, -48%) !important;
+.world-node:is([data-key="stream"], [data-key="marsh"]) {
+  width: 42%;
+  height: 27%;
 }
-.world-node .biome {
-  position: absolute;
-  inset: 0;
-  opacity: 0.8;
-  z-index: -1;
-}
-.world-node > span {
-  font-size: 24px;
-  text-shadow: 2px 2px #142637;
-  color: var(--accent);
+button.world-node:not(:disabled):active {
+  transform: translate(-50%, -50%);
 }
 .world-node > strong {
-  position: absolute;
-  bottom: -31px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 13px;
-  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff3d7;
+  font-size: clamp(11px, 1.6vw, 15px);
   white-space: nowrap;
-  background: #142b3de6;
-  padding: 4px 7px;
-  color: #fff0d5;
-}
-.world-node.current {
+  line-height: 1.3;
+  background: #0c172bf5;
+  padding: 5px 8px;
   box-shadow:
-    0 0 0 4px #42c8b526,
-    4px 4px 0 #0d1926;
+    0 2px 0 #02081c,
+    inset 0 0 0 1px #556c91;
+  font-weight: 400;
 }
-.world-node.current:after {
-  content: "正在探索";
+.world-node i {
+  display: block;
+  color: var(--accent);
+  border: 1px solid currentColor;
+  background: currentColor;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+}
+.world-node.locked i {
+  width: 9px;
+  height: 7px;
+  border: 0;
+  transform: none;
+  position: relative;
+  top: 1px;
+}
+.world-node.locked i:after {
+  content: "";
   position: absolute;
-  top: -24px;
-  left: 0;
-  right: 0;
-  font-size: 10px;
-  color: var(--mint);
+  width: 5px;
+  height: 5px;
+  left: 2px;
+  top: -4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
 }
-.world-node.locked .biome {
-  filter: brightness(0.55) saturate(0.6);
+.world-node.current > strong,
+.world-node:is(:hover, :focus-visible) > strong {
+  box-shadow:
+    0 0 0 2px #14253e,
+    0 4px 0 #14253e;
+  color: #142338;
+  background: #ffdb75;
 }
-.biome {
-  background-image: url("/assets/biome-atlas.png");
-  background-size: 300% 200%;
-  background-position: var(--bx) var(--by);
-  background-repeat: no-repeat;
+.world-node.current i {
+  color: #136a56;
+}
+.world-node.current:before {
+  content: "";
+  position: absolute;
+  bottom: 36%;
+  width: 16px;
+  height: 16px;
+  transform: rotate(45deg);
+  background: #ffcd58;
+  border: 3px solid #102037;
+  box-shadow:
+    inset 0 0 0 2px #fff0a8,
+    3px 3px 0 #442f39;
+  animation: guide-float 1.1s ease-in-out infinite alternate;
+}
+@keyframes guide-float {
+  to {
+    transform: translateY(-5px) rotate(45deg);
+  }
+}
+.atlas-caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 5% 4% 2.6%;
+  color: #d6edff;
+  text-shadow: 2px 2px #0a1129;
+  background: linear-gradient(0deg, #00172b, transparent);
+  font-size: 12px;
+  pointer-events: none;
+}
+.atlas-caption span:first-child {
+  color: #ffdf7e;
+}
+.atlas-active {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #182d45;
+  border: 2px solid #436778;
+}
+.atlas-horizon {
+  flex: 1;
+  position: relative;
+  min-height: 158px;
+}
+.atlas-horizon .biome {
+  position: absolute;
+  inset: 0;
+}
+.atlas-horizon > div:last-child {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(transparent, #09203cf0);
+  padding: 48px 18px 12px;
+}
+.atlas-horizon h2 {
+  margin-top: 3px;
+}
+.atlas-info {
+  padding: 14px 16px 18px;
+}
+.atlas-info .map-fishes {
+  margin: 10px 0 16px;
+  gap: 5px;
+}
+.atlas-info .map-fishes > div {
+  padding: 8px 2px;
+  background: #0e2338;
+}
+.atlas-info .map-fishes img {
+  height: auto;
+  max-width: 94px;
+  width: 100%;
+}
+.atlas-links {
+  display: flex;
+  gap: 12px;
+}
+.atlas-links a {
+  flex: 1;
+}
+@media (max-width: 930px) {
+  .atlas-panel {
+    display: block;
+  }
+  .world-map {
+    max-width: 580px;
+    margin: 0 auto 16px;
+  }
+  .atlas-info > p,
+  .atlas-info .map-fishes,
+  .atlas-horizon .biome {
+    display: none;
+  }
+  .atlas-active {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+  }
+  .atlas-horizon {
+    min-height: 0;
+  }
+  .atlas-horizon > div:last-child {
+    background: none;
+    position: static;
+    padding: 0;
+  }
+  .atlas-horizon h2 {
+    font-size: 16px;
+  }
+  .atlas-info {
+    padding: 0;
+  }
+  .atlas-links a.pixel-btn {
+    font-size: 13px;
+    padding: 8px 14px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 520px) {
+  .world-node > strong {
+    font-size: 11px;
+    gap: 4px;
+    padding: 4px 5px;
+  }
+  .atlas-caption {
+    font-size: 10px;
+  }
+  .world-node.current:before {
+    width: 13px;
+    height: 13px;
+  }
+  .atlas-links {
+    gap: 6px;
+  }
+  .atlas-links a.pixel-btn {
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+}
+.depth-switch,
+.guide-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-size: 12px;
+  color: #b9d1e1;
+}
+.guide-switch .text-link {
+  background: #1c3c4a;
+  border: 1px solid #5ac7ae;
+  padding: 9px 12px;
+  color: #93f1ca;
+  font-size: 13px;
+  flex: none;
+}
+.depth-switch button {
+  flex: 1;
+  padding: 9px 6px;
+  background: #142942;
+  border: 1px solid #496684;
+  font-size: 13px;
+}
+.depth-switch [aria-pressed="true"] {
+  background: #56d5b6;
+  color: #0e2030;
+}
+.map-detail-art .underwater-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 0.32s;
+}
+.map-detail-art.below .underwater-view {
+  opacity: 1;
+}
+.species-card > div.fish-portrait {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  align-self: stretch;
+}
+.fish-portrait:before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  background: var(--scene) center/cover;
+  opacity: 0.62;
+  image-rendering: pixelated;
+}
+.fish-portrait:has(.silhouette):before {
+  opacity: 0.2;
+}
+.fish-portrait img:not(.silhouette) {
+  filter: drop-shadow(0 5px 0 #040f215e);
+}
+.fish-portrait img.silhouette {
+  filter: brightness(0) drop-shadow(1px 1px #8094b2) !important;
+  opacity: 0.7;
 }
 .map-grid {
   display: grid;
@@ -3179,26 +3385,6 @@ legend {
   .map-preview {
     height: 160px;
   }
-  .world-copy h2 {
-    font-size: 17px;
-    max-width: 130px;
-  }
-  .world-copy {
-    max-width: 150px;
-  }
-  .world-copy .eyebrow {
-    max-width: 140px;
-  }
-  .world-map {
-    height: 380px;
-  }
-  .world-node {
-    width: 70px;
-    height: 60px;
-  }
-  .world-node > strong {
-    font-size: 11px;
-  }
   .profile-layout {
     grid-template-columns: 1fr;
   }
@@ -3433,7 +3619,7 @@ legend {
   }
   .theatre {
     border-width: 2px;
-    aspect-ratio: 1.3;
+    aspect-ratio: 1.6;
   }
   .theatre-top {
     top: 10px;
@@ -3671,41 +3857,6 @@ legend {
     padding: 9px 13px;
     min-height: 39px;
   }
-  .world-map {
-    height: 370px;
-    margin-bottom: 23px;
-  }
-  .world-copy {
-    top: 16px;
-    left: 16px;
-    max-width: 150px;
-  }
-  .world-copy h2 {
-    font-size: 15px;
-    max-width: 125px;
-    line-height: 1.6;
-  }
-  .world-copy .eyebrow {
-    font-size: 6px;
-    letter-spacing: 1px;
-    max-width: 140px;
-  }
-  .world-node {
-    width: 56px;
-    height: 53px;
-  }
-  .world-node > strong {
-    font-size: 9px;
-    padding: 4px;
-    bottom: -26px;
-  }
-  .world-node > span {
-    font-size: 20px;
-  }
-  .world-node.current:after {
-    font-size: 8px;
-    top: -20px;
-  }
   .map-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 14px;
@@ -3782,7 +3933,7 @@ legend {
     gap: 23px;
   }
   .fishing-theatre {
-    aspect-ratio: 1.4;
+    aspect-ratio: 1.6;
   }
   .game-engine-badge {
     font-size: 6px;

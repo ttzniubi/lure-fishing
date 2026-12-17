@@ -11,7 +11,48 @@ import {
   salvageRod,
   makePet,
 } from "../src/domain";
-import { mapKeys, speciesKeys, MAPS } from "../src/data";
+import { mapKeys, speciesKeys, MAPS, TRAITS, type TraitKey } from "../src/data";
+import { fishRuns, CELL_H, CELL_W } from "../src/fish-art";
+describe("G02 species art", () => {
+  it("all species have distinct silhouettes even when the codex hides their colors", () => {
+    const masks = speciesKeys.map((k) => {
+      const mask = new Uint8Array(CELL_W * CELL_H);
+      for (const [x, y, width] of fishRuns(k))
+        mask.fill(1, y * CELL_W + x, y * CELL_W + x + width);
+      return mask.join("");
+    });
+    expect(new Set(masks).size).toBe(speciesKeys.length);
+  });
+  it("all 70 forms have five distinct poses in bounds and a stable head", () => {
+    for (const species of speciesKeys) {
+      const forms = new Set<string>();
+      for (const trait of Object.keys(TRAITS) as TraitKey[]) {
+        const poses = [0, 1, 2, 3, 4].map((frame) =>
+          fishRuns(species, frame, trait),
+        );
+        expect(new Set(poses.map((p) => JSON.stringify(p))).size).toBe(5);
+        expect(
+          poses.every((p) =>
+            p.every(
+              ([x, y, w, c]) =>
+                x >= 0 &&
+                y >= 0 &&
+                x + w <= CELL_W &&
+                y < CELL_H &&
+                /^#[a-f0-9]{6}$/i.test(c),
+            ),
+          ),
+        ).toBe(true);
+        expect(
+          new Set(poses.map((p) => JSON.stringify(p.filter(([x]) => x >= 60))))
+            .size,
+        ).toBe(1);
+        forms.add(JSON.stringify(poses[0]));
+      }
+      expect(forms.size).toBe(7);
+    }
+  });
+});
 describe("V2 food, collection and rod lifecycle", () => {
   it("one meal reserves once, distributes growth to actual eaters and settles only once", () => {
     const s = initialState("V2");

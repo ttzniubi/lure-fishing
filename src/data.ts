@@ -207,7 +207,7 @@ export const MAPS = {
     desc: "从苇叶间落下的第一束光。",
     species: ["bass", "snakehead", "palechub"],
     x: 16,
-    y: 70,
+    y: 72,
   },
   city: {
     name: "霓虹沉城",
@@ -218,8 +218,8 @@ export const MAPS = {
     bonus: "雷脉伤害 +4",
     desc: "沿着失落城市的蓝色电流前行。",
     species: ["topmouth", "bass", "zander"],
-    x: 46,
-    y: 76,
+    x: 50,
+    y: 72,
   },
   lava: {
     name: "熔岩遗迹",
@@ -230,8 +230,8 @@ export const MAPS = {
     bonus: "熔鳞攻击 +4",
     desc: "沉没的石拱仍留着余温。",
     species: ["yellowcheek", "snakehead", "mandarin"],
-    x: 79,
-    y: 62,
+    x: 84,
+    y: 72,
   },
   crystal: {
     name: "水晶洞窟",
@@ -242,8 +242,8 @@ export const MAPS = {
     bonus: "磐甲防御 +4",
     desc: "紫色晶簇回响着水下的秘密。",
     species: ["mandarin", "perch", "zander"],
-    x: 23,
-    y: 30,
+    x: 16,
+    y: 16,
   },
   frost: {
     name: "寒霜峡谷",
@@ -254,8 +254,8 @@ export const MAPS = {
     bonus: "霜鳍减伤 +4",
     desc: "穿过冰晶，追寻银蓝色的光。",
     species: ["trout", "perch", "pike"],
-    x: 57,
-    y: 24,
+    x: 50,
+    y: 16,
   },
   astral: {
     name: "星海浮屿",
@@ -266,32 +266,32 @@ export const MAPS = {
     bonus: "星辉恢复 +4",
     desc: "每一尾小鱼，都藏着一片星海。",
     species: ["yellowcheek", "trout", "pike"],
-    x: 85,
-    y: 23,
+    x: 84,
+    y: 16,
   },
   stream: {
     name: "萤森溪谷",
     en: "FIREFLY CREEK",
     price: 100,
-    index: 0,
+    index: 6,
     color: "#71d9b0",
     bonus: "所有喂养成长 +1",
     desc: "苔石、瀑布与萤火，轻装探索林间溪流。",
     species: ["palechub", "trout", "perch"],
-    x: 38,
+    x: 26,
     y: 45,
   },
   marsh: {
     name: "暮色沉木",
     en: "DUSK WETLAND",
     price: 140,
-    index: 0,
+    index: 7,
     color: "#db93bd",
     bonus: "所有喂养成长 +1",
     desc: "晚霞映着倒木，巨物藏在芦苇更深处。",
     species: ["snakehead", "bass", "pike"],
-    x: 67,
-    y: 46,
+    x: 74,
+    y: 45,
   },
 } as const;
 export type MapKey = keyof typeof MAPS;
@@ -468,24 +468,6 @@ export const GEAR = {
 } as const;
 export type GearKey = keyof typeof GEAR;
 export type GearSlot = "rod" | "reel" | "lure";
-export const VARIANT_SPRITES = new Set([
-  "bass-thunder",
-  "bass-flame",
-  "topmouth-haste",
-  "topmouth-frost",
-  "mandarin-armor",
-  "mandarin-star",
-  "snakehead-flame",
-  "snakehead-thunder",
-  "yellowcheek-armor",
-  "yellowcheek-haste",
-  "palechub-frost",
-  "palechub-star",
-]);
-export function spriteKey(species: SpeciesKey, trait: TraitKey = "normal") {
-  const k = `${species}-${trait}`;
-  return VARIANT_SPRITES.has(k) ? k : species;
-}
 export const speciesKeys = Object.keys(SPECIES) as SpeciesKey[];
 export const foodKeys = Object.keys(FOODS) as FoodKey[];
 export const mapKeys = Object.keys(MAPS) as MapKey[];

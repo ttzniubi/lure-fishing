@@ -1,15 +1,14 @@
-import { assetUrl } from "./paths";
+import { landscapeSrc } from "./landscape";
 import Phaser from "phaser";
 import { Aquarium } from "./aquarium";
-import { fishPixels } from "./pixel-art";
+import { fishRuns, CELL_W, CELL_H } from "./fish-art";
 import { MAP_LOOK, RODS } from "./v2-data";
 import { rodReady } from "./domain";
 import type { FoodKey } from "./data";
 import {
   SPECIES,
   MAPS,
-  TRAITS,
-  speciesKeys,
+  type TraitKey,
   type MapKey,
   type SpeciesKey,
 } from "./data";
@@ -150,34 +149,37 @@ class WaterScene extends Phaser.Scene {
     this.options = options;
   }
   preload() {
-    this.load.spritesheet("biomes", assetUrl("assets/biome-atlas.png"), {
-      frameWidth: 512,
-      frameHeight: 512,
-    });
-    this.load.on("loaderror", (file: any) =>
-      console.error("游戏素材加载失败", file.key),
+    const map = this.options.battle?.map ?? this.options.state().activeMap;
+    const layer = this.options.mode === "fishing" ? "shore" : "depth";
+    this.load.image("water-scene", landscapeSrc(map, layer));
+    this.load.on("loaderror", () =>
+      console.warn("水域背景暂未加载，正在使用备用底色"),
     );
   }
+  // Only build poses for fish actually visible in the scene. Cards and
+  // swimming fish share the same pixel rows, including every mutation.
+  textureFor(species: SpeciesKey, trait: TraitKey = "normal", animate = false) {
+    const base = species + "-" + trait;
+    const count =
+      animate && !this.options.state().settings.reducedMotion ? 5 : 1;
+    for (let frame = 0; frame < count; frame++) {
+      const name = base + (frame ? "-f" + frame : "");
+      if (this.textures.exists(name)) continue;
+      const texture = this.textures.createCanvas(name, CELL_W * 2, CELL_H * 2)!;
+      for (const [x, y, w, c] of fishRuns(species, frame, trait)) {
+        texture.context.fillStyle = c;
+        texture.context.fillRect(x * 2, y * 2, w * 2, 2);
+      }
+      texture.refresh();
+    }
+    return base;
+  }
   create() {
-    // Generate tiny original sprite sheets locally; no extra image/CDN downloads.
-    for (const species of speciesKeys)
-      for (const trait of Object.keys(TRAITS) as (keyof typeof TRAITS)[])
-        for (let frame = 0; frame < 3; frame++) {
-          const key = `${species}${trait === "normal" ? "" : "-" + trait}${frame ? "-f" + frame : ""}`;
-          const texture = this.textures.createCanvas(key, 128, 64)!;
-          for (const match of fishPixels(species, frame, trait).matchAll(
-            /x="(\d+)" y="(\d+)" width="1" height="1" fill="([^"]+)"/g,
-          )) {
-            texture.context.fillStyle = match[3];
-            texture.context.fillRect(
-              Number(match[1]) * 2,
-              Number(match[2]) * 2,
-              2,
-              2,
-            );
-          }
-          texture.refresh();
-        }
+    this.game.canvas.parentElement!.dataset.sceneArt = this.textures.exists(
+      "water-scene",
+    )
+      ? "G02"
+      : "fallback";
     this.ready = true;
     this.options.mode === "fishing"
       ? this.createFishing()
@@ -195,54 +197,83 @@ class WaterScene extends Phaser.Scene {
       this.game.events.removeAllListeners("blur"),
     );
   }
+  terrain(map: MapKey) {
+    const look = MAP_LOOK[map];
+    this.add.rectangle(400, 250, W, H, look.deep);
+    if (this.textures.exists("water-scene"))
+      this.add.image(400, 250, "water-scene").setDisplaySize(W, H);
+    else this.add.rectangle(400, 90, W, 180, look.water, 0.6);
+  }
   background(map: MapKey) {
-    const b = this.add.image(W / 2, H / 2, "biomes", MAPS[map].index);
-    b.setDisplaySize(W, W);
-    if (map === "stream") b.setTint(0x9de0c7);
-    if (map === "marsh") b.setTint(0xce9aba);
-    this.add.rectangle(W / 2, H / 2, W, H, 0x102636, 0.1);
-    if (map === "stream")
-      for (let i = 0; i < 5; i++) {
-        this.add.rectangle(530 + i * 21, 270 + i * 30, 13, 250, 0x6cd5d2, 0.12);
-        this.add.rectangle(470 + i * 55, 466, 40, 18, 0x376970);
-      }
-    if (map === "marsh")
-      for (let i = 0; i < 4; i++) {
-        this.add
-          .rectangle(90 + i * 205, 425 + (i % 2) * 25, 150, 14, 0x493b50)
-          .setAngle(-14 + i * 8);
-        this.add
-          .rectangle(65 + i * 205, 407 + (i % 2) * 25, 5, 32, 0x937b84)
-          .setAngle(-20 + i * 12);
-      }
-    const reduced = this.options.state().settings.reducedMotion;
-    for (let i = 0; i < 18; i++) {
-      const dot = this.add.rectangle(
-        25 + Math.random() * 750,
-        Math.random() * H,
-        2 + Math.random() * 3,
-        3,
-        0xa5e2d5,
-        0.35,
+    this.terrain(map);
+    if (this.options.state().settings.reducedMotion) return;
+    const accent = MAP_LOOK[map].accent;
+    // Light motes and groups of bubbles move independently of the painted reefs.
+    for (let i = 0; i < 26; i++) {
+      const x = 24 + ((i * 129) % 752),
+        y = 72 + ((i * 103) % 385);
+      const mote = this.add.rectangle(
+        x,
+        y,
+        (i % 3) + 2,
+        (i % 3) + 2,
+        i % 2 ? accent : 0xacefff,
+        0.6,
       );
-      if (!reduced)
-        this.tweens.add({
-          targets: dot,
-          y: -15,
-          x: dot.x + 20,
-          duration: 5000 + Math.random() * 6000,
-          delay: Math.random() * 4000,
-          repeat: -1,
-          onRepeat: () => {
-            dot.y = H + 10;
-          },
-        });
+      this.tweens.add({
+        targets: mote,
+        x: x + 18,
+        y: y - 44,
+        alpha: 0.08,
+        duration: 1800 + i * 88,
+        yoyo: true,
+        repeat: -1,
+      });
     }
-    return b;
+    for (let i = 0; i < 12; i++) {
+      const x = [100, 670, 205, 570][i % 4] + ((i * 7) % 33);
+      const bubble = this.add
+        .circle(x, 420, 2 + (i % 4), 0x8fcfff, 0.08)
+        .setStrokeStyle(1.5, 0xceffff, 0.55);
+      this.tweens.add({
+        targets: bubble,
+        x: x + (i % 2 ? -18 : 28),
+        y: 18,
+        alpha: 0,
+        duration: 4200 + i * 185,
+        repeat: -1,
+        delay: (i % 4) * 810 + Math.floor(i / 4) * 420,
+      });
+    }
+    for (let i = 0; i < 7; i++) {
+      const beam = this.add
+        .graphics()
+        .fillStyle(i % 2 ? accent : 0xc4ffff, 0.06);
+      const x = 170 + i * 75;
+      beam.fillTriangle(
+        x,
+        0,
+        x + 10 + (i % 3) * 14,
+        0,
+        x - 95,
+        280 + (i % 3) * 60,
+      );
+      this.tweens.add({
+        targets: beam,
+        x: 16 + i * 2,
+        alpha: 0.15,
+        duration: 2700 + i * 447,
+        yoyo: true,
+        repeat: -1,
+      });
+    }
   }
   petSprite(p: Pet, x: number, y: number, factor = 1.45) {
-    const texture =
-      p.trait === "normal" ? p.species : `${p.species}-${p.trait}`;
+    const texture = this.textureFor(
+      p.species,
+      p.trait,
+      this.options.mode === "tank",
+    );
     const image = this.add.image(x, y, texture);
     const width = fishWidth(lengthOf(p)) * factor;
     image.setDisplaySize(width, width / 2);
@@ -252,26 +283,6 @@ class WaterScene extends Phaser.Scene {
   }
   createTank() {
     this.background(this.options.state().activeMap);
-    const look = MAP_LOOK[this.options.state().activeMap];
-    this.add.rectangle(400, 45, 800, 90, look.water, 0.24);
-    this.add.rectangle(400, 92, 800, 3, look.accent, 0.35);
-    for (let i = 0; i < 12; i++) {
-      const plant = this.add.container(30 + i * 67, 480);
-      for (let j = 0; j < 4; j++)
-        plant.add(
-          this.add
-            .rectangle(j * 4, -j * 6 - 18, 4, 36 + j * 12, look.foliage)
-            .setOrigin(0.5, 1),
-        );
-      if (!this.options.state().settings.reducedMotion)
-        this.tweens.add({
-          targets: plant,
-          angle: i % 2 ? 3 : -3,
-          duration: 1600 + i * 80,
-          yoyo: true,
-          repeat: -1,
-        });
-    }
     this.refreshTank();
   }
   refreshTank() {
@@ -284,10 +295,7 @@ class WaterScene extends Phaser.Scene {
             ...state.pets.filter((p) => p.id !== state.selected).slice(0, 29),
             state.pets.find((p) => p.id === state.selected)!,
           ];
-    const factor = Math.min(
-      1.45,
-      650 / Math.max(...pets.map((p) => fishWidth(lengthOf(p)))),
-    );
+
     const ids = new Set(pets.map((p) => p.id));
     this.fish = this.fish.filter((f) => {
       if (ids.has(f.getData("petId"))) return true;
@@ -296,14 +304,20 @@ class WaterScene extends Phaser.Scene {
     });
     this.school.fish = this.school.fish.filter((f) => ids.has(f.id));
     pets.forEach((p, i) => {
-      const width = fishWidth(lengthOf(p)) * factor;
+      // A fixed length scale keeps the same fish recognizable if the school changes.
+      const width = 60 + 490 * (1 - Math.exp(-lengthOf(p) / 86));
       let f = this.fish.find((f) => f.getData("petId") === p.id);
       let body = this.school.fish.find((f) => f.id === p.id);
-      if (!body)
+      if (!body) {
         body = this.school.add(p.id, width, SPECIES[p.species].speed, i);
+        if (pets.length === 1) {
+          body.x = 364;
+          body.y = 251;
+        }
+      }
       body.width = width;
       if (!f) {
-        f = this.petSprite(p, body.x, body.y, factor).setDepth(10);
+        f = this.petSprite(p, body.x, body.y).setDepth(10);
         f.setInteractive({ useHandCursor: true });
         f.on("pointerdown", () => {
           this.teaseFish(p.id);
@@ -312,10 +326,8 @@ class WaterScene extends Phaser.Scene {
         this.fish.push(f);
       }
       f.setDisplaySize(width, width / 2);
-      f.setData(
-        "textureBase",
-        p.trait === "normal" ? p.species : `${p.species}-${p.trait}`,
-      );
+      f.setData("textureBase", this.textureFor(p.species, p.trait, true));
+      f.setData("cadence", Math.round(169 - SPECIES[p.species].speed * 4));
       if (p.id === state.selected) this.selected = f;
     });
   }
@@ -349,8 +361,8 @@ class WaterScene extends Phaser.Scene {
     this.school.serve(colors[food], 400);
     this.pelletSprites = this.school.pellets.map((p) =>
       this.add
-        .rectangle(p.x, p.y, 6, 5, p.color)
-        .setStrokeStyle(1, 0x604e53)
+        .rectangle(p.x, p.y, 9, 8, p.color)
+        .setStrokeStyle(1.5, 0x391f36)
         .setDepth(30),
     );
     const scoop = this.add
@@ -380,10 +392,7 @@ class WaterScene extends Phaser.Scene {
       delta / 1000,
       this.options.state().settings.reducedMotion,
     );
-    const frame = this.options.state().settings.reducedMotion
-      ? 0
-      : Math.floor(this.elapsed / 160) % 3;
-    this.fish.forEach((f) => {
+    this.fish.forEach((f, i) => {
       const b = this.school.fish.find((b) => b.id === f.getData("petId"))!;
       f.setPosition(Math.round(b.x), Math.round(b.y));
       if (Math.abs(b.vx) > 3) f.setFlipX(b.vx < 0);
@@ -392,7 +401,15 @@ class WaterScene extends Phaser.Scene {
           ? 0
           : Phaser.Math.Clamp((b.vy / (Math.abs(b.vx) + 10)) * 10, -12, 12),
       );
-      f.setTexture(f.getData("textureBase") + (frame ? "-f" + frame : ""));
+      const rate = b.mood === "feeding" || b.mood === "dart" ? 0.56 : 1;
+      const frame = this.options.state().settings.reducedMotion
+        ? 0
+        : [0, 1, 2, 1, 0, 3, 4, 3][
+            (i * 3 + Math.floor(this.elapsed / (f.getData("cadence") * rate))) %
+              8
+          ];
+      const name = f.getData("textureBase") + (frame ? "-f" + frame : "");
+      if (f.texture.key !== name) f.setTexture(name);
       if (
         b.mood === "munch" &&
         f.getData("lastMunch") !== this.school.eaten.length
@@ -447,31 +464,73 @@ class WaterScene extends Phaser.Scene {
     this.line = this.add.graphics().setDepth(15);
     this.trail = this.add.graphics().setDepth(16);
     this.rodArt = this.add.graphics().setDepth(18);
-    this.lure = this.add.rectangle(275, 185, 9, 4, 0xf4d48b).setDepth(20);
+    this.lure = this.add
+      .rectangle(275, 185, 15, 8, 0xffc146)
+      .setStrokeStyle(2, 0x2c1e32)
+      .setDepth(20);
     this.actor = this.add.container(180, 265).setDepth(17);
-    const rect = (x: number, y: number, w: number, h: number, c: number) =>
-      this.actor!.add(this.add.rectangle(x, y, w, h, c));
-    rect(-4, 24, 9, 26, 0x24324c);
-    rect(9, 24, 8, 26, 0x35435c);
-    rect(-5, 38, 15, 6, 0x182639);
-    rect(11, 38, 14, 6, 0x182639);
-    rect(1, 2, 29, 34, 0x283d50);
-    rect(-3, -2, 24, 25, 0xc58376);
-    rect(2, -29, 22, 24, 0xf1c99d);
-    rect(0, -42, 28, 9, 0x384f61);
-    rect(9, -36, 45, 6, 0xd2b988);
-    rect(8, -29, 9, 5, 0x29354d);
-    rect(1, -2, 5, 25, 0xf2ca98);
-    rect(-14, 8, 9, 20, 0x576857);
+    // Hand-pixelled angler. The rod arm is articulated separately at the shoulder.
+    const pose = [
+      "      kkkkkk     ",
+      "     krrrrrsk    ",
+      "    krhhrrrsk    ",
+      "    krrrrwwrkkk  ",
+      "   ksskkkkkrrrrk ",
+      "    kbbppppppk   ",
+      "    kbppkkkkkk   ",
+      "    kbpptkggkk   ",
+      "    kkttpppppk   ",
+      "   krrrttttkk    ",
+      "  kkkwrrrrrk     ",
+      " kkakkyyykwwk    ",
+      " kamkkytykttk    ",
+      " kmmkkyyykttk    ",
+      " kmmkkyyykkwk    ",
+      " kakkkeeekkkk    ",
+      "  kkkddkkddk     ",
+      "    kddkkddk     ",
+      "    kcckkcck     ",
+      "    kcckkcck     ",
+      "   kbbbkktbbk    ",
+      "   kwwwkkwwwk    ",
+      "   kkkkkkkkkk    ",
+    ];
+    const colors: Record<string, number> = {
+      k: 0x110f26,
+      r: 0xe34231,
+      s: 0xa02b46,
+      h: 0xff8a53,
+      w: 0xffebb5,
+      b: 0x4c2a35,
+      p: 0xffcf87,
+      t: 0xc9794f,
+      g: 0x42d3d9,
+      a: 0x95aa55,
+      m: 0x496455,
+      y: 0xf69735,
+      e: 0x904047,
+      d: 0x2e3951,
+      c: 0x2e6180,
+    };
+    const art = this.add.graphics();
+    for (const [y, row] of pose.entries())
+      for (let x = 0; x < row.length; x++)
+        if (row[x] !== " ")
+          art.fillStyle(colors[row[x]]).fillRect(x * 4 - 32, y * 4 - 52, 4, 4);
+    this.actor.add(art);
     this.arms = this.add.graphics().setDepth(19);
     this.chargeBar = this.add
       .rectangle(34, 73, 0, 8, 0xf1bd4a)
       .setOrigin(0)
       .setDepth(22);
     this.add
-      .text(34, 43, MAP_LOOK[this.options.state().activeMap].weather, {
+      .rectangle(26, 32, 136, 37, 0x0d132a, 0.78)
+      .setOrigin(0)
+      .setDepth(21);
+    this.add
+      .text(36, 39, MAP_LOOK[this.options.state().activeMap].weather, {
         fontFamily: "sans-serif",
-        fontSize: 16,
+        fontSize: 20,
         color: "#fff0d5",
       })
       .setDepth(22);
@@ -504,266 +563,188 @@ class WaterScene extends Phaser.Scene {
     const map = this.options.state().activeMap,
       p = MAP_LOOK[map],
       reduced = this.options.state().settings.reducedMotion;
-    this.add.rectangle(400, 250, 800, 500, p.deep);
-    for (let i = 0; i < 12; i++)
-      this.add
-        .rectangle(
-          400,
-          i * 18,
-          800,
-          20,
-          Phaser.Display.Color.Interpolate.ColorWithColor(
-            Phaser.Display.Color.ValueToColor(p.sky),
-            Phaser.Display.Color.ValueToColor(p.horizon),
-            12,
-            i,
-          ).color,
-        )
-        .setOrigin(0.5, 0);
-    this.add.rectangle(620, 94, 50, 48, p.accent, 0.8);
-    for (let layer = 0; layer < 3; layer++) {
-      const g = this.add
-        .graphics()
-        .fillStyle(
-          layer === 0 ? p.foliage : layer === 1 ? p.sky : p.deep,
-          layer === 0 ? 0.55 : 0.8,
-        );
-      g.beginPath();
-      g.moveTo(0, 260);
-      for (let x = 0; x <= 840; x += 40)
-        g.lineTo(
-          x,
-          190 -
-            layer * 25 -
-            Math.sin(x / 140 + layer) * 48 -
-            ((x / 40) % 3) * 10,
-        );
-      g.lineTo(800, 300);
-      g.lineTo(0, 300);
-      g.closePath();
-      g.fillPath();
-    }
-    // A stepped distant forest, with individual trunks and lit canopy pixels.
-    if (!["city", "crystal", "lava"].includes(map))
-      for (let i = 0; i < 38; i++) {
-        const x = 12 + i * 23,
-          h = 26 + ((i * 31) % 48),
-          y = 223;
-        this.add.rectangle(x, y - h / 2, 4, h, p.deep, 0.7);
-        for (let j = 0; j < 4; j++)
-          this.add.rectangle(
-            x,
-            y - h + j * 9,
-            10 + j * 7,
-            10,
-            p.foliage,
-            0.55 + j * 0.08,
-          );
-      }
-    this.add.rectangle(400, 365, 800, 280, p.water);
-    for (let i = 0; i < 7; i++)
-      this.add.rectangle(
-        620,
-        235 + i * 13,
-        58 + i * 9,
-        6,
-        p.accent,
-        0.15 - i * 0.015,
-      );
-    const details = this.add.graphics();
-    for (let i = 0; i < 360; i++) {
-      const x = (i * 173 + 37) % 800,
-        y = 242 + ((i * 83) % 245);
-      details.fillStyle(
-        i % 3 === 0 ? p.accent : p.deep,
-        i % 3 === 0 ? 0.1 : 0.13,
-      );
-      details.fillRect(x, y, 2 + (i % 7) * 3, 1 + (i % 2));
-    }
-    for (let i = 0; i < 35; i++) {
-      const y = 240 + i * 6,
-        wave = this.add.rectangle(
-          (i * 137) % 800,
+    this.terrain(map);
+    if (!reduced) {
+      // Ripples, weather, spray and passing fish are separate gameplay layers.
+      for (let i = 0; i < 44; i++) {
+        const y = 274 + ((i * 61) % 190);
+        const wave = this.add.rectangle(
+          35 + ((i * 193) % 707),
           y,
-          18 + (i % 6) * 12,
-          2,
-          p.accent,
-          0.12 + (i % 3) * 0.06,
+          5 + (i % 7) * 4,
+          2 + (i % 2),
+          i % 2 ? p.accent : 0xfff9ce,
+          0.04,
         );
-      if (!reduced)
         this.tweens.add({
           targets: wave,
-          x: wave.x + 40,
-          alpha: 0.06,
-          duration: 1500 + i * 60,
-          yoyo: true,
+          x: wave.x + 19,
+          scaleX: 1.65,
+          alpha: 0.22 + 0.06 * (i % 3),
+          duration: 750 + (i % 11) * 108,
+          delay: i * 43,
           repeat: -1,
+          yoyo: true,
         });
-    }
-    for (let i = 0; i < 4; i++) {
-      const cloud = this.add.container(80 + i * 215, 40 + (i % 2) * 38);
-      cloud.add([
-        this.add.rectangle(0, 0, 70, 10, p.horizon, 0.35),
-        this.add.rectangle(15, -8, 35, 8, p.horizon, 0.35),
-      ]);
-      if (!reduced)
+      }
+      const snow = map === "frost",
+        ember = map === "lava",
+        leaf = map === "marsh";
+      for (let i = 0; i < (snow ? 47 : 24); i++) {
+        const color = ember
+          ? 0xffae43
+          : snow
+            ? 0xebfdff
+            : leaf
+              ? 0xfa643f
+              : map === "city"
+                ? 0xf789fa
+                : p.accent;
+        const x = 12 + ((i * 173) % 772),
+          y = 12 + ((i * 43) % 201);
+        const dot = this.add.rectangle(
+          x,
+          y,
+          leaf ? 6 : (i % 3) + 2,
+          leaf ? 3 : (i % 3) + 2,
+          color,
+          0.9,
+        );
+        if (leaf) dot.setAngle(30);
         this.tweens.add({
-          targets: cloud,
-          x: cloud.x + 30,
-          duration: 7000 + i * 600,
-          yoyo: true,
+          targets: dot,
+          x: x + (leaf ? 48 : snow ? 30 : 12),
+          y: y + (snow || leaf ? 165 : ember ? -115 : -24),
+          angle: leaf ? 280 : 0,
+          alpha: 0,
+          duration: 1650 + (i % 11) * 250,
+          delay: i * 68,
           repeat: -1,
+          yoyo: !(snow || ember || leaf),
         });
-    }
-    if (map === "city")
-      for (let i = 0; i < 10; i++) {
-        const x = 310 + i * 48,
-          h = 45 + ((i * 37) % 90);
-        this.add.rectangle(x, 225 - h / 2, 35, h, p.foliage);
-        for (let j = 0; j < 6; j++)
-          this.add.rectangle(
-            x - 8 + (j % 3) * 8,
-            205 - Math.floor(j / 3) * 14,
+      }
+      if (map === "crystal" || map === "stream") {
+        const x = map === "crystal" ? 423 : 560;
+        for (let i = 0; i < 17; i++) {
+          const spray = this.add.rectangle(
+            x + ((i * 17) % 88) - 44,
+            181 + (i % 5) * 6,
             3,
-            6,
-            p.accent,
-            0.5,
+            10 + (i % 5) * 2,
+            0xe4ffff,
+            0.6,
           );
-      }
-    if (["crystal", "frost", "astral", "lava"].includes(map))
-      for (let i = 0; i < 7; i++) {
-        const crystal = this.add.graphics().fillStyle(p.accent, 0.4);
-        crystal.fillTriangle(
-          330 + i * 65,
-          234,
-          345 + i * 65,
-          145 + (i % 3) * 20,
-          360 + i * 65,
-          234,
-        );
-      }
-    if (map === "stream") {
-      this.add.rectangle(660, 210, 65, 110, 0x8bd1d3, 0.5);
-      for (let i = 0; i < 10; i++) {
-        const spray = this.add.rectangle(
-          638 + i * 5,
-          170 + i * 8,
-          3,
-          20,
-          0xd4f1df,
-          0.55,
-        );
-        if (!reduced)
           this.tweens.add({
             targets: spray,
-            y: 260,
-            duration: 650 + i * 40,
+            y: 232,
+            alpha: 0,
+            duration: 520 + i * 16,
+            delay: i * 80,
             repeat: -1,
           });
+        }
+      }
+      if (map === "astral" || map === "city") {
+        const star = this.add
+          .graphics()
+          .lineStyle(2, 0xfff3c1, 0.8)
+          .lineBetween(0, 0, 54, -21)
+          .fillStyle(0xffebb3)
+          .fillRect(-2, -2, 5, 5)
+          .setPosition(650, 10);
+        this.tweens.add({
+          targets: star,
+          x: 380,
+          y: 114,
+          alpha: 0,
+          duration: 930,
+          repeat: -1,
+          repeatDelay: 5400,
+        });
       }
     }
-    if (map === "marsh")
-      for (let i = 0; i < 3; i++)
-        this.add
-          .rectangle(520 + i * 70, 270 + i * 24, 110, 12, 0x403c4d)
-          .setAngle(-8 + i * 9);
-    // Slow silhouettes beneath the surface add depth without distracting from the lure.
-    for (let i = 0; i < 4; i++) {
-      const key = MAPS[map].species[i % MAPS[map].species.length];
+    MAPS[map].species.forEach((key, i) => {
       const shadow = this.add
-        .image(330 + i * 120, 345 + (i % 2) * 38, key)
-        .setDisplaySize(45 + i * 8, 23 + i * 4)
-        .setTint(p.deep)
-        .setAlpha(0.28);
+        .image(325 + i * 156, 334 + i * 32, this.textureFor(key))
+        .setDisplaySize(54 + i * 14, 27 + i * 7)
+        .setAlpha(0.29);
       if (!reduced)
         this.tweens.add({
           targets: shadow,
-          x: shadow.x + 75,
-          y: shadow.y + 12,
-          duration: 4500 + i * 800,
+          x: shadow.x + 113,
+          y: shadow.y + 10,
+          duration: 3700 + i * 830,
           yoyo: true,
           repeat: -1,
-          onYoyo: () => shadow.setFlipX(!shadow.flipX),
-          onRepeat: () => shadow.setFlipX(!shadow.flipX),
+          onYoyo: () => shadow.setFlipX(true),
+          onRepeat: () => shadow.setFlipX(false),
         });
+    });
+    // Planks, reflected pilings, rope lashings, tackle box and a lit pier lamp.
+    const jetty = this.add.graphics();
+    const block = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      c: number,
+      a = 1,
+    ) => jetty.fillStyle(c, a).fillRect(x, y, w, h);
+    for (const x of [24, 114, 215]) {
+      block(x - 3, 312, 17, 59, 0x15162c);
+      block(x, 312, 9, 53, 0x694052);
+      block(x + 7, 315, 3, 40, 0xa76550);
+      block(x - 4, 328, 19, 4, 0x30243e);
+      block(x - 3, 330, 17, 2, 0xd7975b);
+      for (let i = 0; i < 7; i++)
+        block(
+          x - 9 + ((i * 3) % 8),
+          366 + 5 * i,
+          24 - 2 * i,
+          3,
+          i === 0 ? p.accent : 0x130f2b,
+          i === 0 ? 0.6 : 0.4,
+        );
     }
-    // Shore rocks, moss and close vegetation frame the playable water.
-    for (let side = 0; side < 2; side++)
-      for (let i = 0; i < 22; i++) {
-        const x = side ? 800 - ((i * 13) % 85) : (i * 13) % 65,
-          y = 270 + i * 10;
-        this.add.rectangle(x, y, 20 + (i % 4) * 7, 10 + (i % 3) * 4, p.deep);
-        this.add.rectangle(x - 3, y - 5, 14 + (i % 3) * 5, 4, p.foliage);
-        if (i % 3 === 0) this.add.rectangle(x + 5, y - 7, 5, 3, p.accent, 0.5);
-      }
-    if (!["city", "crystal", "lava", "frost"].includes(map))
-      for (const x of [12, 790]) {
-        this.add.rectangle(x, 187, 14, 200, p.deep);
-        for (let i = 0; i < 9; i++) {
-          const foliage = this.add.container(
-            x + (x > 400 ? -1 : 1) * ((i * 17) % 40),
-            75 + i * 12,
-          );
-          foliage.add(
-            this.add.rectangle(0, 0, 50 + (i % 3) * 16, 20, p.foliage),
-          );
-          foliage.add(this.add.rectangle(4, -8, 35, 8, p.foliage));
-          foliage.add(this.add.rectangle(-7, -8, 16, 3, p.accent, 0.18));
-          if (!reduced)
-            this.tweens.add({
-              targets: foliage,
-              x: foliage.x + 3,
-              duration: 1800 + i * 120,
-              yoyo: true,
-              repeat: -1,
-            });
-        }
-      }
-    for (let i = 0; i < 24; i++) {
-      const leaf = this.add.container(i % 2 ? 790 : 15, 310 + (i % 8) * 23);
-      leaf.add(
-        this.add
-          .rectangle(0, 0, 4, 42 + (i % 5) * 8, p.foliage)
-          .setOrigin(0.5, 1),
-      );
-      leaf.add(this.add.rectangle(7, -32, 16, 5, p.accent, 0.55).setAngle(-30));
+    block(0, 303, 243, 22, 0x17132e);
+    block(0, 316, 238, 5, 0x62394a);
+    for (let i = 0; i < 10; i++) {
+      const x = 24 * i;
+      block(x, 305, 22, 9, 0xb16340);
+      block(x, 305, 22, 3, i % 3 ? 0xffc973 : 0xffad55);
+      block(x + (i % 3) * 3, 309, 10, 2, 0xe2944f);
+      block(x + 18, 309, 2, 2, 0x603442);
+    }
+    for (const x of [46, 124]) {
+      block(x, 274, 17, 50, 0x1a1734);
+      block(x + 3, 277, 10, 35, 0x914c3a);
+      block(x + 10, 277, 4, 32, 0xee9858);
+      block(x + 1, 275, 15, 4, 0xffbc6d);
+      for (let j = 0; j < 3; j++) block(x - 2, 285 + j * 4, 21, 3, 0xffcd80);
+    }
+    jetty
+      .lineStyle(4, 0x674345)
+      .lineBetween(63, 288, 92, 298)
+      .lineBetween(92, 298, 124, 288);
+    block(75, 283, 36, 21, 0x161935);
+    block(78, 286, 30, 15, 0xc33f3a);
+    block(78, 286, 30, 5, 0xff8147);
+    block(91, 290, 6, 6, 0xffdf91);
+    block(40, 242, 27, 33, 0x1e1736);
+    block(45, 246, 17, 23, 0xff8e37);
+    block(48, 250, 11, 15, 0xfff0a6);
+    block(45, 237, 17, 6, 0x342339);
+    for (let i = 1; i <= 5; i++) {
+      const glow = this.add.circle(53, 257, i * 9, 0xffb532, 0.105);
       if (!reduced)
         this.tweens.add({
-          targets: leaf,
-          angle: i % 2 ? 4 : -4,
-          duration: 1300 + i * 50,
+          targets: glow,
+          alpha: 0.36,
+          duration: 470 + i * 95,
           yoyo: true,
           repeat: -1,
         });
     }
-    for (let i = 0; i < 18; i++) {
-      const dot = this.add.rectangle(
-        300 + i * 27,
-        100 + ((i * 37) % 210),
-        3,
-        3,
-        p.accent,
-        0.5,
-      );
-      if (!reduced)
-        this.tweens.add({
-          targets: dot,
-          y: dot.y + (map === "frost" ? 90 : -30),
-          alpha: 0.1,
-          duration: 2500 + i * 90,
-          yoyo: true,
-          repeat: -1,
-        });
-    }
-    // Jetty, supports and foreground stones.
-    for (let i = 0; i < 10; i++)
-      this.add
-        .rectangle(12 + i * 24, 311, 22, 12, 0xc49a71)
-        .setStrokeStyle(1, 0x655367);
-    for (let i = 0; i < 3; i++)
-      this.add.rectangle(45 + i * 65, 345, 9, 58, 0x4d4856);
-    this.add.rectangle(115, 322, 240, 5, 0x554557);
-    this.add.rectangle(400, 485, 800, 30, p.deep, 0.7);
   }
   animateAngler() {
     const moving = !this.options.state().settings.reducedMotion;
@@ -793,7 +774,9 @@ class WaterScene extends Phaser.Scene {
       };
     this.arms
       ?.clear()
-      .lineStyle(7, 0xf1c99d)
+      .lineStyle(14, 0x211b35)
+      .lineBetween(185, 253 + bob, base.x, base.y)
+      .lineStyle(8, 0xffbb76)
       .lineBetween(185, 253 + bob, base.x, base.y);
     const art = this.rodArt!.clear().lineStyle(4, rgba(rod.color));
     art.beginPath();
@@ -818,7 +801,7 @@ class WaterScene extends Phaser.Scene {
       if (!broken) {
         const sag = phase === "waiting" ? 22 : phase === "reeling" ? 2 : 12;
         this.line
-          .lineStyle(1, 0xfff0d5, 0.7)
+          .lineStyle(2, 0xfffce5, 0.95)
           .beginPath()
           .moveTo(this.tip.x, this.tip.y);
         for (let i = 1; i <= 16; i++) {
@@ -862,11 +845,13 @@ class WaterScene extends Phaser.Scene {
         this.status.hits++;
         this.status.title = `漂亮！收线 ${this.status.hits}/3`;
         this.options.onHit?.();
-        this.cameras.main.flash(100, 66, 200, 181, false);
+        if (!this.options.state().settings.reducedMotion)
+          this.cameras.main.flash(100, 66, 200, 181, false);
       } else {
         this.status.misses++;
         this.status.title = `张力过高！失误 ${this.status.misses}/3`;
-        this.cameras.main.shake(100, 0.004);
+        if (!this.options.state().settings.reducedMotion)
+          this.cameras.main.shake(100, 0.004);
         this.options.onHit?.();
       }
       if (this.status.hits >= 3) this.finish(true);
@@ -889,7 +874,7 @@ class WaterScene extends Phaser.Scene {
     this.phaseAt = this.elapsed;
     this.catchInfo = rollCatch(this.options.state().activeMap);
     const tx = 370 + 220 * charge,
-      ty = 245 + 60 * charge;
+      ty = 290 + 66 * charge;
     this.status.overload =
       this.catchInfo.length >
       (RODS[this.options.state().equipped.rod]?.capacity ?? 999);
@@ -956,10 +941,11 @@ class WaterScene extends Phaser.Scene {
     this.ring?.destroy();
     if (success && this.catchInfo) {
       const f = this.add
-        .image(W * 0.65, H * 0.5, this.catchInfo.species)
+        .image(W * 0.65, H * 0.5, this.textureFor(this.catchInfo.species))
+        .setDepth(25)
         .setDisplaySize(
-          fishWidth(this.catchInfo.length) * 1.35,
-          (fishWidth(this.catchInfo.length) * 1.35 * 5) / 8,
+          Math.max(168, fishWidth(this.catchInfo.length) * 1.45),
+          Math.max(168, fishWidth(this.catchInfo.length) * 1.45) / 2,
         );
       this.tweens.add({
         targets: f,
@@ -1017,7 +1003,8 @@ class WaterScene extends Phaser.Scene {
       this.splash(this.lure!.x, this.lure!.y, 0xd8efe1, 20);
       this.status.hint = "2.2 秒内点击扬竿";
       this.options.onHit?.();
-      this.cameras.main.flash(140, 241, 189, 74, false);
+      if (!this.options.state().settings.reducedMotion)
+        this.cameras.main.flash(140, 241, 189, 74, false);
       this.emit();
     }
     if (this.status.phase === "bite" && this.elapsed - this.phaseAt > 2200)
@@ -1044,7 +1031,7 @@ class WaterScene extends Phaser.Scene {
     this.background(b.map);
     const p = this.options.state().pets.find((p) => p.id === b.petId)!;
     const factor = Math.min(
-      1.1,
+      1.9,
       300 / Math.max(fishWidth(lengthOf(p)), fishWidth(lengthOf(b.enemy))),
     );
     this.playerFish = this.petSprite(p, 190, 265, factor);

@@ -206,6 +206,10 @@ test("生产版离线恢复与 PWA 资源完整", async ({ page, context }) => {
     "data-phase",
     "ready",
   );
+  await expect(page.locator("#game-canvas")).toHaveAttribute(
+    "data-scene-art",
+    "G02",
+  );
   await page.goto("/survey/?cache-check=1");
   await expect(page.locator("h1")).toContainText("先玩一会儿");
   await context.setOffline(false);

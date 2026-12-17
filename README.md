@@ -1,6 +1,6 @@
 # LURE FISHING 像素水域
 
-本分支是课程V2游戏改版，标识 **V2.0-G01 / WEBV2.0-G01**。V2玩法、独立存档、开发和检查记录见 [V2-GAMEPLAY.md](V2-GAMEPLAY.md)。V2预览地址为 <https://ttzniubi.github.io/lure-fishing/v2/>；原初测站点保留。
+本分支是课程 V2 游戏改版，标识 **V2.0-G02 / WEBV2.0-G02**。[进入试玩](https://ttzniubi.github.io/lure-fishing/v2/) 后，在「路亚图鉴」点「全彩预览」可查看十种鱼，在「地图」点岛屿可切换岸上和水下视角。玩法、存档和测试见 [V2-GAMEPLAY.md](V2-GAMEPLAY.md)。
 
 下文为原WEB24.1初测版本说明，供追溯。V2不能使用这些旧版标识收集复测数据，本分支的问卷提交配置已关闭。
 

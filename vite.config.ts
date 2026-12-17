@@ -22,6 +22,14 @@ export default defineConfig({
       generateBundle(_options, bundle) {
         const publicFiles = readdirSync("public/assets")
           .filter((f) => /\.(png|webp)$/.test(f))
+          // Keep legacy files available at their old URLs without downloading
+          // unused G01 atlases and PNG sprite variants on every installation.
+          .filter(
+            (f) =>
+              !/^(biome-atlas|fishing-scene|study-catch|(?:bass|mandarin|topmouth|palechub|snakehead|yellowcheek)(?:-\w+)?)\.png$/.test(
+                f,
+              ),
+          )
           .map((f) => `assets/${f}`);
         publicFiles.push(
           ...readdirSync("public/survey").map((f) => `survey/${f}`),

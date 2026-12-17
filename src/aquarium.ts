@@ -54,7 +54,8 @@ export class Aquarium {
   wander(f: Swimmer) {
     const edge = Math.min(340, f.width / 2 + 20);
     f.tx = edge + this.rng() * (800 - edge * 2);
-    f.ty = 120 + this.rng() * 310;
+    const halfHeight = f.width * 0.22;
+    f.ty = 126 + halfHeight + this.rng() * (298 - 2 * halfHeight);
     f.until = this.time + 2 + this.rng() * 4;
   }
   tease(id: string, x?: number, y?: number) {
@@ -144,7 +145,12 @@ export class Aquarium {
       if (!reduced || food || f.mood !== "cruise") {
         const edge = Math.min(340, f.width / 2 + 12);
         f.x = clamp(f.x + f.vx * dt, edge, 800 - edge);
-        f.y = clamp(f.y + f.vy * dt, 108, 434);
+        const halfHeight = f.width * 0.22;
+        f.y = clamp(
+          f.y + f.vy * dt,
+          Math.max(108, halfHeight + 8),
+          Math.min(434, 492 - halfHeight),
+        );
       }
       // Mouth is at the front of each fish, not at the centre of its body.
       if (

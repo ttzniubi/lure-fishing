@@ -396,8 +396,14 @@
   right: 12px;
   top: 14px;
 }
+.hangar .m-target {
+  display: none;
+  pointer-events: none;
+}
 .hangar.armed .m-target {
+  display: block;
   position: absolute;
+  background: radial-gradient(circle, var(--paint) 3px, transparent 3.5px);
   right: 8%;
   top: 53%;
   transform: translate(50%, -50%);
@@ -406,13 +412,6 @@
   height: 30px;
   border-radius: 50%;
   box-shadow: 0 0 14px #001629;
-}
-.m-target:before {
-  content: "";
-  position: absolute;
-  inset: 10px;
-  background: var(--paint);
-  box-shadow: 0 0 9px currentColor;
 }
 #skin23 .hangar button.try-fire {
   font: bold 13px system-ui;

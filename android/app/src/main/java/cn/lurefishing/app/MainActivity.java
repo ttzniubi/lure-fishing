@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
     java.io.File[] older=folder.listFiles();
     if(older!=null)for(java.io.File item:older)if(item.getName().startsWith("fish-")&&item.lastModified()<System.currentTimeMillis()-86400000L)item.delete();
     java.io.File dest=java.io.File.createTempFile("fish-",".jpg",folder);
-    camera=androidx.core.content.FileProvider.getUriForFile(this,"cn.lurefishing.app.capture",dest);
+    camera=androidx.core.content.FileProvider.getUriForFile(MainActivity.this,"cn.lurefishing.app.capture",dest);
     Intent shot=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
     shot.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,camera);
     shot.setClipData(android.content.ClipData.newRawUri("photo",camera));

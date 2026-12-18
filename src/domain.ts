@@ -427,6 +427,13 @@ function hit(
   );
 }
 export function startBattle(
+ s:State, petId:string, rng=Math.random, now=Date.now()
+) {
+ const {p,enemy,a,b}=matchGuardian(s,petId,rng,now);
+ if(p.growth<100)throw Error("成长达到 100 后才可以参赛");
+ return simulateBattle(s,p,enemy,a,b,rng,now);
+}
+export function matchGuardian(
   s: State,
   petId: string,
   rng = Math.random,
@@ -436,7 +443,7 @@ export function startBattle(
     throw Error("先完成正在进行的对战");
   const p = s.pets.find((p) => p.id === petId);
   if (!p) throw Error("先选择一尾鱼");
-  if (p.growth < 100) throw Error("成长达到 100 后才可以参赛");
+
   const species = speciesKeys[Math.floor(rng() * speciesKeys.length)] ?? "bass";
   const enemy = makePet(
     species,
@@ -470,7 +477,11 @@ export function startBattle(
       equipped: { rod: "rod", reel: "spinning", lure: "minnow" },
     } as State,
     b = petStats(neutral, enemy);
-  let ah = a.hp,
+  return {p,enemy,a,b};
+}
+function simulateBattle(s:State,p:Pet,enemy:Pet,a:ReturnType<typeof petStats>,b:ReturnType<typeof petStats>,rng:()=>number,now:number){
+ const petId=p.id;
+ let ah = a.hp,
     bh = b.hp;
   const rounds: BattleRound[] = [];
   for (let i = 1; i <= 3; i++) {

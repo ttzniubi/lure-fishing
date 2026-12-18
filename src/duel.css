@@ -1,0 +1,434 @@
+.scan p,
+.wire {
+  margin: 10px 0;
+  padding: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  background: #182b3e;
+  color: #ffd692;
+  border-left: 3px solid currentColor;
+}
+.scan.pass p,
+.wire {
+  color: #89f2d0;
+}
+.scan div:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  padding: 3px 0 10px;
+  scroll-snap-type: x mandatory;
+}
+.scan div button {
+  scroll-snap-align: start;
+  flex: 0 0 128px;
+  text-align: left;
+  background: #112233;
+  border: 1px solid #416179;
+  color: #fff;
+  padding: 8px;
+  border-radius: 6px;
+}
+.scan img {
+  width: 100%;
+  display: block;
+}
+.scan small {
+  display: block;
+  font-size: 12px;
+  color: #bbcedd;
+  line-height: 1.6;
+}
+.scan button[aria-pressed="true"] {
+  border-color: #7ce7ba;
+  background: #194238;
+}
+#record-form .photo-upload:has(img:not([hidden])) {
+  min-height: 186px;
+}
+#photo-preview:not([hidden]) {
+  object-fit: contain;
+  background: #091926;
+  pointer-events: none;
+}
+#arena {
+  font-family: system-ui, sans-serif;
+  text-align: center;
+  color: #edf7ff;
+}
+#arena .text-link {
+  min-height: 42px;
+}
+#arena .invite {
+  background:
+    linear-gradient(#132f4288, #121f33),
+    url("/assets/depth-crystal-g02.webp") center/cover;
+  padding: 24px 16px;
+  border: 1px solid #445472;
+}
+#arena .invite h2 {
+  user-select: text;
+  letter-spacing: 3px;
+  font: 700 26px monospace;
+  color: #98ffda;
+}
+#arena .invite input,
+#arena .invite .pixel-btn {
+  width: 100%;
+  margin-top: 16px;
+}
+#arena .invite input {
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  padding: 14px;
+  border: 1px solid #54758c;
+  color: #fff;
+  background: #081623;
+}
+.tide .modal-body {
+  padding: 14px;
+}
+.duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  text-align: left;
+  font-size: 13px;
+}
+.duo div + div {
+  text-align: right;
+}
+.vital {
+  height: 9px;
+  background: #253950;
+  margin: 6px 0;
+}
+.vital i {
+  display: block;
+  height: 100%;
+  background: #71eec0;
+  transition: width 0.35s;
+}
+.duo > div + div i {
+  background: #ff8677;
+  margin-left: auto;
+}
+.duo small {
+  font: 12px monospace;
+}
+.duo small span {
+  color: #ffcd69;
+}
+.pool {
+  isolation: isolate;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  overflow: hidden;
+  margin: 10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: clamp(130px, 23dvh, 228px);
+  border: 2px solid #44617b;
+}
+.pool strong {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 700 12px monospace;
+  white-space: nowrap;
+  letter-spacing: 2px;
+  background: #081729d9;
+  color: #fff1c7;
+  padding: 6px 12px;
+}
+.fin {
+  width: 45%;
+  position: relative;
+  top: 8%;
+  filter: drop-shadow(0 6px 4px #092041af);
+}
+.fin img {
+  image-rendering: pixelated;
+  animation: bob22 2.4s ease-in-out infinite alternate;
+}
+.fin + .fin img {
+  scale: -1 1;
+  animation-delay: -1.6s;
+}
+.fin em {
+  position: absolute;
+  left: 40%;
+  top: -13px;
+  font: bold 21px monospace;
+  text-shadow: 1px 2px #071321;
+}
+@keyframes bob22 {
+  from {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+  to {
+    transform: translateY(6px) rotate(3deg);
+  }
+}
+.moves {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.moves button {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ink) 14%, #0d2031),
+    #152434
+  );
+  border: 1px solid #436078;
+  border-bottom: 3px solid var(--ink);
+  color: var(--ink);
+  padding: 6px 1px 8px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+.moves button:disabled {
+  opacity: 0.55;
+}
+.moves button.chosen {
+  opacity: 1;
+  outline: 2px solid var(--ink);
+}
+.moves button:active {
+  transform: translateY(2px);
+}
+.moves i {
+  font: 700 23px monospace;
+  text-shadow: 0 0 12px currentColor;
+}
+.moves b,
+.moves small {
+  display: block;
+  font: 700 14px/1.6 system-ui;
+}
+.moves small {
+  font-size: 11px;
+  color: #dfecfa;
+  font-weight: 500;
+}
+.moves h3,
+.moves p {
+  grid-column: 1/-1;
+  margin: 5px 0;
+}
+#arena details {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #c2d6ed;
+  margin-top: 12px;
+}
+#arena summary {
+  cursor: pointer;
+  padding: 7px 0;
+}
+.wire {
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fin img {
+    animation: none;
+  }
+}
+
+#account-screen {
+  font-family: system-ui, sans-serif;
+  overscroll-behavior: contain;
+}
+#account-screen [hidden] {
+  display: none !important;
+}
+#account-screen .account-art {
+  background-size: cover;
+  background-position: 50% center;
+  justify-content: flex-end;
+  padding: 7vw 5vw;
+}
+#account-screen .account-art > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#account-screen .account-art img {
+  position: static;
+  width: 48px;
+  border-radius: 14px;
+  margin: 0;
+}
+#account-screen .account-art span {
+  font: 800 15px monospace;
+  letter-spacing: 3px;
+  text-shadow: 0 1px 5px #081622;
+  color: #fff3cb;
+}
+#account-screen .account-art h1 {
+  margin: 22px 0;
+  color: #f8f8e8;
+  font: 800 clamp(30px, 4vw, 62px)/1.3 system-ui;
+  text-shadow: 0 3px 12px #061524;
+  max-width: 100%;
+}
+#account-screen nav {
+  position: static;
+  display: flex;
+  gap: 8px;
+  background: #112832;
+  padding: 4px;
+  border: 1px solid #27424e;
+  border-radius: 10px;
+  width: 100%;
+  height: auto;
+}
+#account-screen nav button {
+  flex: 1;
+  background: transparent;
+  padding: 11px;
+  color: #aec6d0;
+  font: bold 15px system-ui;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+#account-screen nav button[aria-pressed="true"] {
+  background: #265056;
+  color: #a9ffe4;
+  box-shadow: inset 0 -2px #7edcc0;
+}
+#account-screen .account-panel h2 {
+  margin: 0 0 18px;
+  font: 700 25px system-ui;
+}
+#account-screen .account-panel label {
+  margin: 14px 0 0;
+  font: 500 14px system-ui;
+}
+#account-screen .account-panel input {
+  font: 16px system-ui;
+  margin-top: 7px;
+  padding: 13px 12px;
+  background: #10252e;
+  outline-offset: 1px;
+  border: 1px solid #365463;
+  box-shadow: none;
+}
+#account-screen input:focus {
+  outline: 2px solid #73e4c5;
+}
+#account-screen .account-error {
+  min-height: 20px;
+  margin: 8px 0;
+  font: 14px system-ui;
+}
+#account-screen .password-line {
+  position: relative;
+}
+#account-screen .password-line input {
+  padding-right: 70px;
+}
+#account-screen #show-password {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font: 14px system-ui;
+  width: 50px;
+}
+#account-screen .pixel-btn {
+  font: 700 16px system-ui;
+  min-height: 50px;
+  background: #83e6c4;
+  color: #10282c;
+  border: 1px solid #bff4da;
+  box-shadow: 0 4px #346b67;
+  border-radius: 6px;
+}
+#account-screen .account-text {
+  font: 14px system-ui;
+  margin: 12px auto;
+}
+#account-screen small {
+  border-top: 1px solid #223d46;
+  padding-top: 12px;
+  font: 12px/1.7 system-ui;
+}
+@media (max-width: 650px) {
+  #account-screen .account-art {
+    height: clamp(150px, 25dvh, 255px);
+    padding: 18px 25px 8px;
+  }
+  #account-screen .account-art h1 {
+    font-size: 25px;
+    margin: 12px 0 0;
+  }
+  #account-screen .account-art img {
+    width: 36px;
+    border-radius: 9px;
+  }
+  #account-screen .account-panel {
+    padding: 16px 25px 24px;
+  }
+  #account-screen .account-close {
+    top: 0;
+    right: 14px;
+  }
+  #account-screen .account-panel h2 {
+    font-size: 22px;
+  }
+}
+#arena .text-link,
+.scan .text-link {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: #94e4d4;
+}
+#arena.calm .fin img {
+  animation: none;
+}
+
+#record-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+#record-form > * {
+  min-width: 0;
+}
+.scan {
+  max-width: 100%;
+  overflow: hidden;
+}
+.scan div button {
+  white-space: normal;
+}
+#arena .moves svg {
+  width: 30px;
+  height: 30px;
+  display: block;
+  margin: 0 auto;
+  filter: drop-shadow(0 1px 4px currentColor);
+}
+.pool .halo {
+  position: absolute;
+  top: 50%;
+  width: 34%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 3px solid currentColor;
+  box-shadow:
+    0 0 18px currentColor,
+    inset 0 0 24px currentColor;
+  border-radius: 50%;
+}
+.pool .halo.storm {
+  width: 62%;
+  border-style: dashed;
+  border-width: 6px;
+}

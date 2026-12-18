@@ -1,0 +1,3 @@
+TensorFlow.js 4.22.0 and MobileNet V1 1.0 224 (ImageNet). Copyright The TensorFlow Authors. Apache License 2.0. Model shards merged unchanged.
+https://github.com/tensorflow/tfjs
+https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_1.0_224/model.json

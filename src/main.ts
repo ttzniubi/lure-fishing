@@ -1,3 +1,7 @@
+import {mountScan,scanned} from './catch-scan'
+import {mountArena} from './arena'
+import './duel.css'
+let leaveArena:(()=>void)|undefined
 import {accountEntry,startAccount} from "./auth";
 import { mountClub } from "./club";
 import { mountRoom } from "./room";
@@ -51,7 +55,7 @@ import {
   buyEquip,
   addToTank,
   settleCast,
-  startBattle,
+  matchGuardian,
   claimBattle,
   dailyReward,
   localDay,
@@ -187,6 +191,7 @@ function dispose() {
   mapCleanup = undefined;
 }
 function closeModal() {
+  leaveArena?.();leaveArena=undefined;
   modalEngine?.destroy();
   modalEngine = undefined;
   modalUrls.forEach((u) => URL.revokeObjectURL(u));
@@ -459,7 +464,7 @@ function homePage() {
     p = pet();
   return `${heading("A LITTLE ESCAPE BY THE WATER", `${esc(s.profile.name)}，<br class="mobile-break">今天也去水边吧。`, "一竿、一尾、一片属于你的像素水域。", btn(`${icon("camera")} 拍照记鱼获`, "record-photo", "coral"))}<div class="home-main"><section class="home-water">${sectionHead("YOUR LITTLE OCEAN", "把这一尾，养成你的传说。", `<a href="#/tank" class="text-link">进入鱼缸</a>`)}${theatre()}<div class="water-caption"><div>${badge(TRAITS[p.trait].name)} <strong>${esc(p.name)}</strong><span>${lengthOf(p)} cm · ${stageOf(p)}</span></div>${btn("喂它一点好吃的", "food-bag", "mint")}</div></section><aside class="home-aside"><article class="expedition"><img src="${landscapeSrc(s.activeMap)}" alt="${MAPS[s.activeMap].name}钓场"><div><span class="eyebrow">${MAPS[s.activeMap].en}</span><h2>下一竿，<br>会有什么惊喜？</h2><p>真实操控抛投与收线，钓到的鱼可以带回水域。</p>${btn("去像素钓场", "go-fishing", "gold")}</div></article><div class="daily-card">${icon("sun")}<div><h3>今日水边补给</h3><p>40 金币 + 成长颗粒 ×2</p></div>${btn(s.stats.daily === localDay() ? "已领取" : "领取", "daily", "mint", s.stats.daily === localDay() ? "disabled" : "")}</div></aside></div>${statsRow()}<div class="dashboard-bottom"><section>${sectionHead("PACK LIGHT. PLAY MORE.", "带上装备，出发。", `<a href="#/gear" class="text-link">装备墙</a>`)}<div class="quick-grid">${[
     ["map", "水域探索", "八片水域，各有风景。", "go-maps", "sky"],
-    ["trophy", "水域竞技", "搭配鱼食，自动开战。", "battle-lobby", "coral"],
+    ["trophy", "水域竞技", "手动出招，邀好友切磋。", "battle-lobby", "coral"],
     ["book", "路亚图鉴", "认识你的水下伙伴。", "go-catalog", "violet"],
     ...(IS_STUDY
       ? []
@@ -482,7 +487,7 @@ function petDetails(p: Pet) {
       p.route === "normal"
         ? "还没选定培养路线"
         : `${TRAITS[p.route].name}研究 ${p.points}/3`;
-  return `<section class="pet-details"><div class="pet-details-head"><div><span class="eyebrow">YOUR COMPANION</span><h2>${esc(p.name)}</h2><p>${SPECIES[p.species].name} · ${sizeGroup(p)} · ${p.source}</p></div><button class="icon-btn" data-action="rename-pet" aria-label="修改伙伴名字">✎</button></div><div class="pet-measure"><strong>${lengthOf(p)}<small> cm</small></strong>${badge(stageOf(p), "gold")}${badge(TRAITS[p.trait].name, "violet")}</div>${p.sourceRecordId && S().records.some((r) => r.id === p.sourceRecordId) ? '<p class="fineprint">上方是养成体长，实拍照片和钓获时的尺寸单独保存。</p>' + btn("查看原始鱼获记录", "record-detail", "gold", `data-id="${p.sourceRecordId}"`) : ""}<div class="growth-label"><span>成长 ${p.growth} / 200</span><span>${p.growth < 100 ? "100 解锁竞技" : "已可参加竞技"}</span></div><div class="progress large"><i style="width:${p.growth / 2}%"></i></div><div class="mini-stats"><div><strong>${st.attack}</strong><span>攻击</span></div><div><strong>${st.defense}</strong><span>防御</span></div><div><strong>${st.speed}</strong><span>速度</span></div><div><strong>${st.hp}</strong><span>体力</span></div></div><div class="route-info"><span class="route-dots">${[1, 2, 3].map((i) => `<i class="${p.points >= i ? "filled" : ""}" style="--accent:${TRAITS[p.route].color}"></i>`).join("")}</span><div><strong>${routeInfo}</strong><p>同路线 3 点觉醒，换路线从 1 点开始。${p.growth >= 200 ? ((p.adultCm ?? 0) >= 60 ? "体长已达上限。" : "满级后继续投喂，额外体长 " + (p.adultCm ?? 0) + " / 60 cm。") : ""}</p></div></div><div class="button-row">${btn(`${icon("fish")} 喂养伙伴`, "food-bag", "mint")}${btn("变异研究", "mutations", "indigo")}</div>${btn("与水域守卫切磋", "battle-lobby", "coral")}<p class="fineprint">${TRAITS[p.trait].desc} 原始记录尺寸不会被养成改写。</p></section>`;
+  return `<section class="pet-details"><div class="pet-details-head"><div><span class="eyebrow">YOUR COMPANION</span><h2>${esc(p.name)}</h2><p>${SPECIES[p.species].name} · ${sizeGroup(p)} · ${p.source}</p></div><button class="icon-btn" data-action="rename-pet" aria-label="修改伙伴名字">✎</button></div><div class="pet-measure"><strong>${lengthOf(p)}<small> cm</small></strong>${badge(stageOf(p), "gold")}${badge(TRAITS[p.trait].name, "violet")}</div>${p.sourceRecordId && S().records.some((r) => r.id === p.sourceRecordId) ? '<p class="fineprint">上方是养成体长，实拍照片和钓获时的尺寸单独保存。</p>' + btn("查看原始鱼获记录", "record-detail", "gold", `data-id="${p.sourceRecordId}"`) : ""}<div class="growth-label"><span>成长 ${p.growth} / 200</span><span>${p.growth < 100 ? "100 解锁守卫奖励" : "已可参加竞技"}</span></div><div class="progress large"><i style="width:${p.growth / 2}%"></i></div><div class="mini-stats"><div><strong>${st.attack}</strong><span>攻击</span></div><div><strong>${st.defense}</strong><span>防御</span></div><div><strong>${st.speed}</strong><span>速度</span></div><div><strong>${st.hp}</strong><span>体力</span></div></div><div class="route-info"><span class="route-dots">${[1, 2, 3].map((i) => `<i class="${p.points >= i ? "filled" : ""}" style="--accent:${TRAITS[p.route].color}"></i>`).join("")}</span><div><strong>${routeInfo}</strong><p>同路线 3 点觉醒，换路线从 1 点开始。${p.growth >= 200 ? ((p.adultCm ?? 0) >= 60 ? "体长已达上限。" : "满级后继续投喂，额外体长 " + (p.adultCm ?? 0) + " / 60 cm。") : ""}</p></div></div><div class="button-row">${btn(`${icon("fish")} 喂养伙伴`, "food-bag", "mint")}${btn("变异研究", "mutations", "indigo")}</div>${btn("与水域守卫切磋", "battle-lobby", "coral")}<p class="fineprint">${TRAITS[p.trait].desc} 原始记录尺寸不会被养成改写。</p></section>`;
 }
 const tricks = {
   loop: ["绕圈", "正在穿越泡泡圈。"],
@@ -947,7 +952,7 @@ function recordForm(r?: CatchRecord) {
   studyPhotoBlob = undefined;
   modal(
     r ? "编辑鱼获手记" : "拍一尾，留住这个瞬间",
-    `<form id="record-form" data-id="${r?.id ?? ""}">${!r ? `<label class="photo-upload">${icon("camera")}<strong>拍照 / 从相册选择</strong><span>相机照片仅保存在你的设备</span><input name="photo" id="photo-input" type="file" accept="image/*" capture="environment" required><img id="photo-preview" alt="待记录的鱼获照片" hidden></label>` : ""}<label>路亚鱼种<select name="species" required ${r?.added ? "disabled" : ""}>${speciesKeys.map((k) => `<option value="${k}" ${r?.species === k ? "selected" : ""}>${SPECIES[k].name}</option>`).join("")}</select></label><div class="form-row"><label>体长 / cm<input name="length" type="number" step="0.1" min="1" max="300" required value="${r?.length ?? ""}" ${r?.added ? "disabled" : ""} placeholder="38.5"></label><label>重量 / kg<input name="weight" type="number" step="0.01" min="0" max="500" required value="${r?.weight ?? ""}" placeholder="1.20"></label></div><label>记录日期<input name="at" type="datetime-local" value="${toLocalInput(r?.at ?? Date.now())}" required></label><label>关联钓点<select name="spot"><option value="">不关联钓点</option>${S()
+    `<form id="record-form" data-id="${r?.id ?? ""}">${!r ? `<label class="photo-upload">${icon("camera")}<strong>拍照 / 从相册选择</strong><span>相机照片仅保存在你的设备</span><input name="photo" id="photo-input" type="file" accept="image/*" capture="environment" required><img id="photo-preview" alt="待记录的鱼获照片" hidden></label>` : ""}<label>路亚鱼种<select name="species" required ${r?.added ? "disabled" : ""}>${!r&&!IS_STUDY?'<option value="">请对照照片选择鱼种</option>':""}${speciesKeys.map((k) => `<option value="${k}" ${r?.species === k ? "selected" : ""}>${SPECIES[k].name}</option>`).join("")}</select></label><div class="form-row"><label>体长 / cm<input name="length" type="number" step="0.1" min="1" max="300" required value="${r?.length ?? ""}" ${r?.added ? "disabled" : ""} placeholder="38.5"></label><label>重量 / kg<input name="weight" type="number" step="0.01" min="0" max="500" required value="${r?.weight ?? ""}" placeholder="1.20"></label></div><label>记录日期<input name="at" type="datetime-local" value="${toLocalInput(r?.at ?? Date.now())}" required></label><label>关联钓点<select name="spot"><option value="">不关联钓点</option>${S()
       .spots.map(
         (p) =>
           `<option value="${p.id}" ${r?.spotId === p.id ? "selected" : ""}>${esc(p.name)}</option>`,
@@ -957,6 +962,7 @@ function recordForm(r?: CatchRecord) {
       )}</select></label><label>鱼获备注<textarea name="note" maxlength="500" rows="3" placeholder="拟饵、天气，或今天的小故事。">${esc(r?.note ?? "")}</textarea></label><div class="notice sky">请手动确认鱼种和实测尺寸。${r?.added ? "鱼已入缸，原始鱼种和体长已锁定。" : "实拍记录会保留原始测量值。"}</div><button class="pixel-btn coral wide" type="submit">${r ? "保存修改" : "保存鱼获记录"}</button></form>`,
   );
   const input = document.querySelector<HTMLInputElement>("#photo-input");
+  if(input&&!IS_STUDY)mountScan(input);
   input?.addEventListener("change", () => {
     const f = input.files?.[0],
       img = document.querySelector<HTMLImageElement>("#photo-preview");
@@ -1043,8 +1049,8 @@ function battleLobby() {
     pending = s.battles.find((b) => !b.claimed && !b.abandoned),
     p = pet();
   modal(
-    "水域竞技 · 单机",
-    `<div class="notice coral"><strong>自动对战 / 3 回合</strong><p>按体长匹配同组水域守卫，比较最终剩余体力比例。鱼食变异、装备和水域共鸣一起生效。</p></div><div class="battle-match"><div>${fishImage(p)}<h3>${esc(p.name)}</h3><p>${lengthOf(p)} cm · ${sizeGroup(p)}</p>${badge(TRAITS[p.trait].name, "violet")}</div><strong>VS</strong><div>${icon("trophy")}<h3>水域守卫</h3><p>相近体长 · 独立 NPC</p>${badge(MAPS[s.activeMap].name, "sky")}</div></div><div class="mini-stats">${Object.entries(
+    "水域竞技",
+    `<div class="notice coral"><strong>手动对战 · 6 种技能</strong><p>突袭蓄能，镜潮反击，攒满四格释放雷暴。也可以创建房间，和好友同时出招。</p></div><div class="battle-match"><div>${fishImage(p)}<h3>${esc(p.name)}</h3><p>${lengthOf(p)} cm · ${sizeGroup(p)}</p>${badge(TRAITS[p.trait].name, "violet")}</div><strong>VS</strong><div>${icon("trophy")}<h3>水域守卫</h3><p>相近体长 · 独立 NPC</p>${badge(MAPS[s.activeMap].name, "sky")}</div></div><div class="mini-stats">${Object.entries(
       petStats(s, p),
     )
       .map(
@@ -1053,7 +1059,7 @@ function battleLobby() {
       )
       .join(
         "",
-      )}</div><p>成长 ${p.growth}/100 · ${p.growth >= 100 ? "这位伙伴已经准备好了。" : "先把伙伴喂养到成鱼，再来切磋。"}</p>${pending ? btn("继续未完成的对战", "resume-battle", "coral", `data-id="${pending.id}"`) : btn("进入竞技 · 自动开战", "start-battle", "coral", p.growth < 100 ? "disabled" : "")}<div class="button-row">${btn("先去喂养", "food-bag", "mint")}${btn("调整装备", "go-gear", "indigo")}</div><p class="fineprint">胜利 +60 金币，惜败 +20 金币。主动退出没有奖励。当前为本机 NPC 对战。</p>`,
+      )}</div><p>成长 ${p.growth}/100 · ${p.growth >= 100 ? "这位伙伴已经准备好了。" : "幼鱼可以练习或约战，成长满 100 解锁守卫奖励。"}</p>${pending ? btn("继续未完成的对战", "resume-battle", "coral", `data-id="${pending.id}"`) : btn(p.growth<100?"练习出招 · 水域守卫":"挑战水域守卫", "start-battle", "coral")}${btn("好友联机 · 创建 / 加入房间","friend-battle","mint")}<div class="button-row">${btn("先去喂养", "food-bag", "mint")}${btn("调整装备", "go-gear", "indigo")}</div><p class="fineprint">成鱼挑战守卫胜利 +60 金币，其他结果 +20。练习、好友局与中途退出无奖励。</p>`,
   );
 }
 async function playBattle(b: Battle) {
@@ -1380,15 +1386,24 @@ async function handleAction(el: HTMLElement) {
     case "help":
       modal(
         "欢迎来到像素水域",
-        `<div class="help-steps"><h3>01 / 去钓一尾</h3><p>像素钓场中抛投、等口、扬竿，在绿区收线 3 次。钓获会自动写入手记并获得金币。</p><h3>02 / 把伙伴养大</h3><p>手记里选择「放入鱼缸」，每一尾独立养成。成长每增加 10，体长增加 1 cm；100 成鱼，200 传说。</p><h3>03 / 培养变异</h3><p>相同特殊鱼食 3 点觉醒。成长颗粒不改变路线，虹晶营养冻为现有路线增加 2 点。</p><h3>04 / 装备与地图</h3><p>在装备墙购买并装备，直接影响收线、成长和战斗。六个水域有不同鱼种与变异加成。</p><h3>05 / 自动竞技</h3><p>成鱼匹配相近体长的 NPC。三回合后按剩余体力比例结算。每场奖励只能领取一次。</p><h3>06 / 留住真实鱼获</h3><p>相机或相册记录，手动输入鱼种、尺寸和钓点。照片在本机，导出备份可一并保存。</p></div>`,
+        `<div class="help-steps"><h3>01 / 去钓一尾</h3><p>像素钓场中抛投、等口、扬竿，在绿区收线 3 次。钓获会自动写入手记并获得金币。</p><h3>02 / 把伙伴养大</h3><p>手记里选择「放入鱼缸」，每一尾独立养成。成长每增加 10，体长增加 1 cm；100 成鱼，200 传说。</p><h3>03 / 培养变异</h3><p>相同特殊鱼食 3 点觉醒。成长颗粒不改变路线，虹晶营养冻为现有路线增加 2 点。</p><h3>04 / 装备与地图</h3><p>在装备墙购买并装备，直接影响收线、成长和战斗。八个水域有不同鱼种与变异加成。</p><h3>05 / 手动竞技</h3><p>每回合选择一招，最多 12 回合。成鱼挑战守卫可得金币，好友切磋通过房间码加入。</p><h3>06 / 留住真实鱼获</h3><p>本机先检查鱼体，再对照图鉴选择鱼种，填入实测尺寸。照片在本机，导出备份可一并保存。</p></div>`,
       );
       break;
     case "battle-lobby":
       battleLobby();
       break;
+    case "friend-battle":
     case "start-battle": {
-      const b = mutate((s) => startBattle(s, s.selected), false);
-      playBattle(b);
+      const state=S(),p=pet(),online=a==="friend-battle"
+      const duel=online?null:matchGuardian(state,p.id)
+      const me={species:p.species,trait:p.trait,...petStats(state,p)}
+      const rival=duel?{species:duel.enemy.species,trait:duel.enemy.trait,...duel.b}:null
+      modal(online?"好友切磋":p.growth<100?"守卫练习":"守卫挑战",'<div id="arena"></div>',"tide")
+      leaveArena=mountArena(modalRoot.querySelector("#arena")!,me,state.activeMap,rival,state.settings.sound,!state.settings.reducedMotion,
+      !online&&p.growth>=100?(win)=>{
+        modalDirty=true
+        return mutate(s=>{const amount=win?60:20;s.coins+=amount;if(win)s.stats.wins++;return amount},false)
+      }:undefined)
       break;
     }
     case "resume-battle": {
@@ -1519,8 +1534,9 @@ async function submitForm(form: HTMLFormElement) {
         throw Error("请先选择一张鱼获照片");
       const blob =
         file instanceof File && file.size
-          ? await optimizePhoto(file)
-          : studyPhotoBlob!;
+          ? IS_STUDY ? await optimizePhoto(file) : scanned(file)
+          : IS_STUDY ? studyPhotoBlob : undefined;
+      if(!blob)throw Error("请先选择通过鱼体检查的照片");
       photoId = id();
       await savePhoto(photoId, blob);
     }

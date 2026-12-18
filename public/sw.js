@@ -36,6 +36,17 @@ self.addEventListener("fetch", (event) => {
     !url.pathname.startsWith(BASE.pathname)
   )
     return;
+  if (url.pathname.startsWith(new URL("vision/", BASE).pathname)) {
+    event.respondWith((async()=>{
+      const cache=await caches.open(CACHE);
+      const cached=await cache.match(event.request);
+      if(cached)return cached;
+      const response=await fetch(event.request);
+      if(response.ok)await cache.put(event.request,response.clone()).catch(()=>{});
+      return response;
+    })());
+    return;
+  }
   if (event.request.mode === "navigate") {
     if (url.pathname.startsWith(new URL("survey/", BASE).pathname)) {
       event.respondWith(

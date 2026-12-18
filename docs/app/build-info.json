@@ -1,10 +1,6 @@
 {
-  "version": "V2.1-COURSE",
-  "clientBuild": "WEBV2.1-COURSE",
-  "generatedAt": "2026-12-17T20:05:43.372Z",
+  "version": "V2.2-DUEL",
   "sourceBranch": "codex/lure-v2-gameplay",
-  "baselineCommit": "23603e75acce4ce81f78ad1c1e67da48b7693b09",
-  "offlineManifestSha256": "7e8d4fa8da87b3e8a758f01da306fd5134eb168c4d63543f7512eca47c634941",
   "species": 10,
   "rods": 8,
   "maps": 8,
@@ -14,19 +10,6 @@
   "atlasViews": 1,
   "surveyEnabled": false,
   "sceneBytes": 1780420,
-  "offlineFileBytes": 5146288,
-  "previousOfflineFileBytes": 4855623,
-  "checks": {
-    "unitTestsPassed": 32,
-    "targetedBrowserSuite": {
-      "startTime": "2026-12-17T18:07:39.246Z",
-      "duration": 17985.559,
-      "expected": 4,
-      "skipped": 0,
-      "unexpected": 0,
-      "flaky": 0
-    }
-  },
   "foodTypes": 8,
   "dropsPerPortion": 12,
   "reels": 2,
@@ -34,5 +17,8 @@
   "roomBackgrounds": 4,
   "roomFurniture": 8,
   "rackSlots": 12,
-  "club": true
+  "club": true,
+  "skills": 6,
+  "photoCheck": "MobileNetV1",
+  "friendDuel": true
 }

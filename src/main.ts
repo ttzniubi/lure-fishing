@@ -14,6 +14,8 @@ import "./harbor.css";
 import {styles,dyes} from './styles-fish'
 import {waters} from './waters'
 import './reef.css'
+import {journalView} from './journal'
+import './journal.css'
 import { fishSrc } from "./fish-art";
 import { foodSrc, FOOD_EFFECTS } from "./food-art";
 import { rodSrc } from "./pixel-art";
@@ -262,6 +264,7 @@ function render() {
     S().settings.reducedMotion,
   );
   const wanted = location.hash.replace("#/", "");
+  if (!IS_STUDY && wanted === "journal" && route !== "journal") journalFilter = "all";
   route = [
     "home",
     "tank",
@@ -955,6 +958,7 @@ function recordRow(r: CatchRecord) {
   return `<button class="record-row" data-action="record-detail" data-id="${r.id}"><div class="record-thumb">${r.photoId ? `<img data-photo="${r.photoId}" alt="${SPECIES[r.species].name}实拍照片">` : fishImage({ species: r.species })}</div><div><span>${r.source === "photo" ? "实拍记录" : "像素钓场"} <i>·</i> ${date(r.at)}</span><h3>${SPECIES[r.species].name}</h3><p>${r.length} cm · ${showWeight(r)}</p></div><div class="record-arrow">${r.added ? badge("已入缸", "mint") : "↗"}</div></button>`;
 }
 function journalPage() {
+  if (!IS_STUDY) return journalView(S(),journalFilter,showWeight,esc);
   const list = S().records.filter(
     (r) => journalFilter === "all" || r.source === journalFilter,
   );
@@ -1392,6 +1396,7 @@ async function handleAction(el: HTMLElement) {
     case "journal-tab":
       journalFilter = key;
       render();
+      if (!IS_STUDY) window.scrollTo(0,0);
       break;
     case "guide-color":
       fullColor = !fullColor;
@@ -1636,7 +1641,9 @@ async function submitForm(form: HTMLFormElement) {
       if (!old && photoId) await deletePhoto(photoId);
       throw error;
     }
+    if (!IS_STUDY && !old && journalFilter==="game") journalFilter="photo";
     go("journal");
+    if (!IS_STUDY && !old) window.scrollTo(0,0);
     studyPhotoBlob = undefined;
     toast(old ? "手记已更新" : "鱼获已保存，点开记录就可以入缸");
     if (

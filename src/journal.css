@@ -1,0 +1,758 @@
+.jl {
+  --ink: #f4f8fc;
+  --gold: #ffd478;
+  --paper: #14273a;
+  --sub: #b7cde1;
+  --aqua: #74e9cc;
+  --hot: #ffac89;
+  --tint: var(--aqua);
+  --cut: polygon(
+    0 6px,
+    4px 6px,
+    4px 3px,
+    8px 3px,
+    8px 0,
+    calc(100% - 8px) 0,
+    calc(100% - 8px) 3px,
+    calc(100% - 4px) 3px,
+    calc(100% - 4px) 6px,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 4px) calc(100% - 6px),
+    calc(100% - 4px) calc(100% - 3px),
+    calc(100% - 8px) calc(100% - 3px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    8px calc(100% - 3px),
+    4px calc(100% - 3px),
+    4px calc(100% - 6px),
+    0 calc(100% - 6px)
+  );
+  color: var(--ink);
+  font:
+    500 14px/1.35 system-ui,
+    sans-serif;
+  max-width: 980px;
+  margin: auto;
+}
+.jl-game {
+  --tint: var(--gold);
+}
+.jl-photo {
+  --tint: var(--hot);
+}
+.jl :is(button, a) {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.jl button {
+  border: 0;
+  padding: 0;
+  font: inherit;
+  background: none;
+  text-align: left;
+}
+.jl :is(a, button):active {
+  filter: brightness(1.35);
+  transform: translateY(1px);
+}
+.jl :is(a, button):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+.jl .jl-icon,
+.jl .jl-sprite {
+  display: block;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 #03172480);
+}
+.jl .jl-icon {
+  width: 22px;
+  height: 22px;
+}
+.jl-cover {
+  isolation: isolate;
+  position: relative;
+  height: clamp(196px, 28svh, 254px);
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, #07192ed9 0%, #0b163260 42%, transparent 78%),
+    linear-gradient(transparent 35%, #08182d40 65%, #061629b8),
+    var(--scene) center 53% / cover;
+  clip-path: var(--cut);
+  box-shadow: inset 0 2px #ffedc04d;
+}
+.jl-cover:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 9px;
+  background:
+    repeating-linear-gradient(90deg, #fff9 0 2px, transparent 2px 38px),
+    repeating-linear-gradient(90deg, #fffb 0 1px, transparent 1px 9.5px) 0
+      0/100% 4px no-repeat;
+  opacity: 0.68;
+}
+.jl-title {
+  position: absolute;
+  left: 5%;
+  top: calc(50% - 22px);
+  transform: translateY(-50%);
+  z-index: 2;
+}
+.jl-title small {
+  color: var(--gold);
+  letter-spacing: 0.16em;
+  font: bold 11px monospace;
+}
+.jl-title small:before,
+.jl-section:before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 9px;
+  background: currentColor;
+  margin-right: 6px;
+  box-shadow: 3px -3px 0 #f5986c;
+}
+.jl .jl-title h1 {
+  font:
+    900 clamp(26px, 7vw, 36px)/1.2 system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+  color: #fff7e2;
+  text-shadow:
+    0 3px #172042,
+    2px 0 #172042;
+  margin: 3px 0 14px;
+}
+.jl button.jl-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px;
+  height: 40px;
+  background: #ffcd78;
+  color: #30203a;
+  box-shadow:
+    inset 0 3px #ffe4af,
+    inset 0 -4px #d9774c;
+  clip-path: var(--cut);
+  font-weight: 850;
+}
+.jl-photo button.jl-cta {
+  background: #ffab8e;
+}
+.jl-prize {
+  position: absolute;
+  right: 1%;
+  top: 0;
+  width: 54%;
+  height: calc(100% - 48px);
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.jl-prize .jl-sprite {
+  width: 95%;
+  height: 66%;
+  transform: rotate(-13deg);
+  filter: drop-shadow(0 2px 0 #e5fff5) drop-shadow(0 -2px 0 #e5fff5)
+    drop-shadow(3px 6px 0 #061735cc);
+  animation: jl-swim 5s ease-in-out infinite;
+}
+@keyframes jl-swim {
+  50% {
+    transform: translateY(-5px) rotate(-7deg);
+  }
+}
+.reduced-motion .jl-prize .jl-sprite {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jl-prize .jl-sprite {
+    animation: none;
+  }
+}
+.jl-prize i,
+.jl-prize b {
+  position: absolute;
+  top: 24%;
+  left: 24%;
+  background: #ffedae;
+  width: 4px;
+  height: 4px;
+  box-shadow:
+    4px 0 #ffefa6,
+    -4px 0 #ffefa6,
+    0 4px #ffefa6,
+    0 -4px #ffefa6,
+    -17px 8px #fff,
+    16px -11px #ffde7e;
+}
+.jl-prize b {
+  top: 69%;
+  left: 83%;
+  transform: scale(0.8);
+}
+.jl button.jl-pb,
+.jl-best {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #152034ed;
+  color: var(--gold);
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.jl button.jl-pb {
+  position: absolute;
+  bottom: 51px;
+  right: 10px;
+  padding: 6px 10px;
+  clip-path: var(--cut);
+}
+.jl-pb .jl-icon,
+.jl-best .jl-icon {
+  width: 16px;
+  height: 16px;
+}
+.jl-kpis {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  height: 44px;
+  background: linear-gradient(105deg, #153142eb, #101d3de6);
+  border-block: 1px solid #708ca059;
+}
+.jl-kpis span {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #cbe1f1;
+}
+.jl-kpis span + span {
+  border-left: 1px dashed #7794a87d;
+}
+.jl-kpis b {
+  font: bold 20px monospace;
+  color: var(--ink);
+}
+.jl-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #17283a;
+  clip-path: var(--cut);
+  margin-top: 12px;
+  padding: 3px;
+}
+.jl-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sub);
+}
+.jl-tabs .jl-icon {
+  width: 19px;
+  height: 20px;
+}
+.jl-tabs button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--tint) 20%, #102037);
+  box-shadow: inset 0 -3px var(--tint);
+  color: var(--tint);
+  clip-path: var(--cut);
+}
+.jl-tabs em {
+  font: bold 12px monospace;
+  background: #09182799;
+  padding: 3px 4px;
+  border-radius: 5px;
+}
+.jl-section,
+.jl-targets strong,
+.jl-banner,
+.jl-grid button b {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.jl-section {
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 800;
+  min-height: 52px;
+  justify-content: flex-start;
+}
+.jl-section:before {
+  color: var(--tint);
+  margin: 1px 11px 0 1px;
+}
+.jl-section a,
+.jl-section small,
+.jl-targets strong span {
+  margin-left: auto;
+  color: var(--tint);
+  font-size: 13px;
+  font-weight: 600;
+}
+.jl-section a {
+  padding-block: 12px;
+}
+.jl-section small {
+  color: var(--sub);
+}
+.jl-start,
+.jl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.jl-start button,
+.jl button.jl-cast,
+.jl button.jl-focus,
+.jl-targets {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: start;
+  position: relative;
+  overflow: hidden;
+  padding: 14px;
+  clip-path: var(--cut);
+  box-shadow: inset 0 0 0 2px #bbd9ff30;
+  background:
+    linear-gradient(0deg, #061429f5, transparent 85%),
+    var(--scene) center/cover;
+}
+.jl-start button {
+  height: clamp(103px, calc(36svh - 127px), 235px);
+  font-size: 13px;
+}
+.jl-start .jl-icon,
+.jl-cast .jl-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: auto;
+}
+.jl-start b,
+.jl-cast strong,
+.jl-focus b {
+  font-size: 19px;
+  text-shadow: 1px 2px #112135;
+}
+.jl-start span,
+.jl-cast span {
+  color: var(--hot);
+  margin-top: 4px;
+  font-size: 13px;
+}
+.jl-start button + button span,
+.jl-cast span {
+  color: var(--gold);
+}
+.jl .jl-targets {
+  width: 100%;
+  margin-top: 12px;
+  background:
+    linear-gradient(#03172f8f, #07192e6b),
+    var(--scene) center 64% / cover;
+  justify-content: space-between;
+  min-height: clamp(125px, calc(36svh - 133px), 195px);
+}
+.jl-targets strong,
+.jl-targets > div {
+  width: 100%;
+}
+.jl-targets > div {
+  display: flex;
+  justify-content: space-around;
+  text-align: center;
+  gap: 8px;
+  font-size: 13px;
+  text-shadow: 0 2px #07192e;
+}
+.jl-targets .jl-sprite {
+  height: clamp(48px, 8svh, 90px);
+  width: 100%;
+  margin: 4px auto 2px;
+}
+.jl button.jl-cast {
+  margin-top: 12px;
+  width: 100%;
+  height: clamp(112px, calc(36svh - 131px), 220px);
+}
+.jl-game .jl-targets {
+  margin: 0;
+  min-height: clamp(120px, calc(36svh - 126px), 235px);
+}
+.jl button.jl-focus {
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: clamp(234px, calc(72svh - 245px), 440px);
+  background:
+    linear-gradient(#07192e30, #06132990 55%, #0b1f38e3),
+    var(--scene) center/cover;
+}
+.jl-focus span {
+  padding: 12px;
+  background: #112239db;
+  clip-path: var(--cut);
+  margin-bottom: 12px;
+}
+.jl-focus:after {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  --corner: linear-gradient(#fff5e4, #fff5e4);
+  background:
+    var(--corner) left top,
+    var(--corner) left bottom,
+    var(--corner) right top,
+    var(--corner) right bottom,
+    var(--corner) left top,
+    var(--corner) left bottom,
+    var(--corner) right top,
+    var(--corner) right bottom;
+  background-repeat: no-repeat;
+  background-size:
+    24px 3px,
+    24px 3px,
+    24px 3px,
+    24px 3px,
+    3px 24px,
+    3px 24px,
+    3px 24px,
+    3px 24px;
+}
+.jl-focus .jl-icon {
+  width: 52px;
+  height: 52px;
+}
+.jl-focus small {
+  font-size: 14px;
+  color: #ffd8bb;
+}
+
+.jl button.jl-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 44px 28% 1fr auto;
+  gap: 9px;
+  width: 100%;
+  position: relative;
+  padding: 9px 9px 9px 0;
+  background: linear-gradient(90deg, transparent 48px, #182d43 48px, #112137);
+  clip-path: var(--cut);
+  --tag: var(--gold);
+}
+.jl button.jl-row.is-real {
+  --tag: var(--hot);
+}
+.jl-row + .jl-row {
+  margin-top: 7px;
+}
+.jl-time {
+  font: 12px monospace;
+  align-self: start;
+  padding-top: 4px;
+  color: var(--sub);
+}
+.jl-time:after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: var(--tag);
+  margin: 8px 0 0 14px;
+  box-shadow:
+    0 0 0 3px #23384e,
+    0 10px 0 -2px #436180,
+    0 18px 0 -2px #436180,
+    0 26px 0 -2px #436180,
+    0 34px 0 -2px #436180;
+}
+.jl-thumb,
+.jl-film {
+  height: 83px;
+  background:
+    linear-gradient(#09203a38, #08112044),
+    var(--scene) center/cover;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  position: relative;
+}
+.jl-thumb {
+  clip-path: var(--cut);
+}
+.jl-thumb .jl-sprite,
+.jl-film .jl-sprite {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+}
+.jl img.jl-photo {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+.jl-info {
+  display: grid;
+  gap: 4px;
+}
+.jl-info b {
+  font-size: 17px;
+}
+.jl-info small {
+  font-size: 12px;
+  color: var(--tag);
+}
+.jl-info > span,
+.jl-grid small {
+  font-size: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.jl-flag {
+  text-align: right;
+  font-size: 12px;
+  color: var(--aqua);
+  display: grid;
+  gap: 10px;
+}
+.jl-best {
+  padding: 3px 4px;
+}
+.jl button.jl-print {
+  background: #20334b;
+  padding: 8px;
+  box-shadow:
+    inset 0 2px #a9cbe970,
+    inset 0 -3px #08111f;
+  clip-path: var(--cut);
+}
+.jl-film {
+  height: auto;
+  aspect-ratio: 1.15;
+  background: #0a1d34;
+}
+.jl-grid .jl-best {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+}
+.jl-grid button b {
+  font-size: 15px;
+  margin: 8px 0 3px;
+}
+.jl-grid b span {
+  font: 600 12px system-ui;
+  color: var(--tint);
+}
+.jl-water + .jl-water {
+  margin-top: 18px;
+}
+.jl-banner {
+  padding: 0 14px;
+  height: 60px;
+  background:
+    linear-gradient(90deg, #0d1a34de, transparent 65%, #0b1625cf),
+    var(--scene) center 54% / cover;
+  clip-path: var(--cut);
+  margin-bottom: 9px;
+  text-shadow: 0 2px #0a1324;
+}
+.jl-banner b {
+  font-size: 18px;
+}
+.jl-banner small {
+  font-weight: 700;
+  font-size: 13px;
+}
+.jl button.jl-specimen {
+  background:
+    linear-gradient(#09193275 0%, transparent 30%, #0a192ccc 67%, #091728 99%),
+    var(--scene) center/cover;
+  clip-path: var(--cut);
+  box-shadow: inset 0 0 0 2px #8db3cc5c;
+  position: relative;
+  padding: 9px 11px 12px;
+}
+.jl-stars {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #ffd37a;
+  text-shadow: 0 2px #402442;
+}
+.jl-specimen .jl-sprite {
+  width: 100%;
+  height: clamp(62px, 20vw, 108px);
+}
+@media (max-width: 760px) {
+  .game23[data-route="journal"] main#main {
+    padding-top: 10px;
+  }
+  .jl-cover {
+    margin-inline: -12px;
+    clip-path: none;
+    margin-top: -10px;
+  }
+}
+@media (max-width: 370px) {
+  .jl-tabs .jl-icon {
+    display: none;
+  }
+  .jl-tabs button,
+  .jl-kpis span,
+  .jl-grid b span {
+    font-size: 12px;
+  }
+  .jl button.jl-row {
+    gap: 5px;
+    grid-template-columns: 37px 25% 1fr auto;
+    background: linear-gradient(90deg, transparent 38px, #162940 38px);
+    padding-right: 5px;
+  }
+  .jl-info > span,
+  .jl-info small {
+    font-size: 11px;
+  }
+  .jl-grid button b {
+    font-size: 13px;
+  }
+  .jl button.jl-specimen {
+    padding-inline: 7px;
+  }
+  .jl .jl-best {
+    font-size: 11px;
+    gap: 2px;
+  }
+  .jl-best .jl-icon {
+    height: 13px;
+    width: 13px;
+  }
+  .jl-start button {
+    padding: 11px;
+  }
+}
+@media (min-width: 680px) {
+  .jl-grid {
+    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  }
+  .jl button.jl-row {
+    grid-template-columns: 44px 145px 1fr auto;
+    gap: 16px;
+    padding-right: 18px;
+  }
+  .jl-info {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .jl-info > span {
+    grid-row: 1/3;
+    grid-column: 2;
+    font-size: 14px;
+  }
+  .jl-cover {
+    height: 262px;
+  }
+  .jl-prize .jl-sprite {
+    height: 144px;
+  }
+  .jl-title {
+    left: 6%;
+  }
+  .jl-title small {
+    font-size: 14px;
+  }
+  .jl-tabs button {
+    font-size: 15px;
+    gap: 10px;
+  }
+  .jl button.jl-pb {
+    right: 10%;
+  }
+}
+
+@media (max-width: 679px) {
+  .jl-grid button:nth-child(odd):last-child {
+    grid-column: 1/-1;
+  }
+  .jl-print:nth-child(odd):last-child .jl-film {
+    aspect-ratio: auto;
+    height: clamp(185px, calc(72svh - 324px), 380px);
+  }
+  .jl-print:nth-child(odd):last-child b {
+    font-size: 17px;
+  }
+  .jl-print:nth-child(odd):last-child b span {
+    font-size: 15px;
+  }
+  .jl button.jl-specimen:nth-child(odd):last-child {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 48% 1fr;
+    column-gap: 10px;
+    background-position: center;
+  }
+  .jl-specimen:nth-child(odd):last-child .jl-sprite {
+    grid-column: 1;
+    grid-row: 1/4;
+  }
+  .jl-specimen:nth-child(odd):last-child .jl-stars {
+    align-self: end;
+  }
+  .jl-specimen:nth-child(odd):last-child small {
+    align-self: start;
+  }
+  .jl-specimen:nth-child(odd):last-child b {
+    margin: 0;
+  }
+}
+@media (max-height: 720px) and (max-width: 760px) {
+  .jl .jl-targets {
+    padding: 10px;
+    min-height: 110px;
+  }
+  .jl .jl-targets .jl-sprite {
+    height: 45px;
+  }
+  .jl .jl-start button,
+  .jl button.jl-cast {
+    padding: 10px 13px;
+  }
+  .jl-cover {
+    height: 180px;
+  }
+  .jl-title h1 {
+    margin: 3px 0 8px;
+  }
+  .jl .jl-start .jl-icon,
+  .jl .jl-cast .jl-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .jl-section {
+    min-height: 44px;
+  }
+}

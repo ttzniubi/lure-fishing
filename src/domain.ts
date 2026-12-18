@@ -384,7 +384,7 @@ export function settleCast(
     id: id(),
     species,
     length: round1(length),
-    weight: round1(Math.max(0.02, Math.pow(length / 45, 3) * 1.2)),
+    weight: Math.max(1, Math.round(Math.pow(length / 45, 3) * 1200)) / 1000,
     at: now,
     source: "game",
     note: "来自像素钓场",

@@ -899,7 +899,7 @@ function showCatch() {
   if (!host) return;
   if (lastCatch) {
     const r = lastCatch.record;
-    host.innerHTML = `<div class="catch-success">${fishImage({ species: r.species })}<div><span class="eyebrow">${firstSpecies ? "NEW ENTRY / 图鉴点亮" : "A GOOD CATCH"}</span><h3>${SPECIES[r.species].name}</h3><p>${r.length} cm · ${r.weight} kg</p><strong>+ ${lastCatch.reward} 金币</strong></div></div><div class="button-row">${btn("带回我的鱼缸", "add-fish", "mint", `data-id="${r.id}"`)}${btn("查看鱼获手记", "go-journal", "indigo")}</div>`;
+    host.innerHTML = `<div class="catch-success">${fishImage({ species: r.species })}<div><span class="eyebrow">${firstSpecies ? "NEW ENTRY / 图鉴点亮" : "A GOOD CATCH"}</span><h3>${SPECIES[r.species].name}</h3><p>${r.length} cm · ${showWeight(r)}</p><strong>+ ${lastCatch.reward} 金币</strong></div></div><div class="button-row">${btn("带回我的鱼缸", "add-fish", "mint", `data-id="${r.id}"`)}${btn("查看鱼获手记", "go-journal", "indigo")}</div>`;
   } else
     host.innerHTML =
       fishingStatus?.phase === "broken"
@@ -946,8 +946,13 @@ function gearPage() {
     })
     .join("")}</div>`;
 }
+function showWeight(r:CatchRecord, detail=false){
+  if (r.source==="game" && !r.weight) return "未称重"
+  if (r.source==="game" && r.weight<1) return Math.round(r.weight*1000)+" g"
+  return (detail && r.source==="photo" ? r.weight.toFixed(2) : r.weight)+" kg"
+}
 function recordRow(r: CatchRecord) {
-  return `<button class="record-row" data-action="record-detail" data-id="${r.id}"><div class="record-thumb">${r.photoId ? `<img data-photo="${r.photoId}" alt="${SPECIES[r.species].name}实拍照片">` : fishImage({ species: r.species })}</div><div><span>${r.source === "photo" ? "实拍记录" : "像素钓场"} <i>·</i> ${date(r.at)}</span><h3>${SPECIES[r.species].name}</h3><p>${r.length} cm · ${r.weight} kg</p></div><div class="record-arrow">${r.added ? badge("已入缸", "mint") : "↗"}</div></button>`;
+  return `<button class="record-row" data-action="record-detail" data-id="${r.id}"><div class="record-thumb">${r.photoId ? `<img data-photo="${r.photoId}" alt="${SPECIES[r.species].name}实拍照片">` : fishImage({ species: r.species })}</div><div><span>${r.source === "photo" ? "实拍记录" : "像素钓场"} <i>·</i> ${date(r.at)}</span><h3>${SPECIES[r.species].name}</h3><p>${r.length} cm · ${showWeight(r)}</p></div><div class="record-arrow">${r.added ? badge("已入缸", "mint") : "↗"}</div></button>`;
 }
 function journalPage() {
   const list = S().records.filter(
@@ -987,7 +992,7 @@ async function recordDetail(recordId: string) {
   if (!r) return;
   modal(
     `${SPECIES[r.species].name} · 鱼获档案`,
-    `<div class="record-detail-art">${r.photoId ? `<img id="detail-photo" alt="${SPECIES[r.species].name}实拍照片">` : fishImage({ species: r.species })}</div><div class="detail-measures"><div><strong>${r.length}<small> cm</small></strong><span>原始记录体长</span></div><div><strong>${r.weight.toFixed(2)}<small> kg</small></strong><span>原始记录重量</span></div></div><p>${new Date(r.at).toLocaleString("zh-CN")} · ${r.source === "photo" ? "相机 / 相册记录" : MAPS[r.map].name}</p>${r.spotId ? `<p>钓点：${esc(S().spots.find((p) => p.id === r.spotId)?.name ?? "已移除钓点")}</p>` : ""}<p class="record-note">${esc(r.note) || "今天，又多了一个水边的故事。"}</p><div class="button-row">${btn(r.added ? "已放入赛博鱼缸" : "放入赛博鱼缸", "add-fish", "mint", `data-id="${r.id}" ${r.added ? "disabled" : ""}`)}${btn("编辑手记", "edit-record", "indigo", `data-id="${r.id}"`)}</div>${btn("删除这条记录", "delete-record-confirm", "text-danger", `data-id="${r.id}"`)}<p class="fineprint">入缸后会创建一尾独立的像素鱼，养成不会改动实拍的原始尺寸。</p>`,
+    `<div class="record-detail-art">${r.photoId ? `<img id="detail-photo" alt="${SPECIES[r.species].name}实拍照片">` : fishImage({ species: r.species })}</div><div class="detail-measures"><div><strong>${r.length}<small> cm</small></strong><span>原始记录体长</span></div><div><strong>${showWeight(r,true)}</strong><span>原始记录重量</span></div></div><p>${new Date(r.at).toLocaleString("zh-CN")} · ${r.source === "photo" ? "相机 / 相册记录" : MAPS[r.map].name}</p>${r.spotId ? `<p>钓点：${esc(S().spots.find((p) => p.id === r.spotId)?.name ?? "已移除钓点")}</p>` : ""}<p class="record-note">${esc(r.note) || "今天，又多了一个水边的故事。"}</p><div class="button-row">${btn(r.added ? "已放入赛博鱼缸" : "放入赛博鱼缸", "add-fish", "mint", `data-id="${r.id}" ${r.added ? "disabled" : ""}`)}${btn("编辑手记", "edit-record", "indigo", `data-id="${r.id}"`)}</div>${btn("删除这条记录", "delete-record-confirm", "text-danger", `data-id="${r.id}"`)}<p class="fineprint">入缸后会创建一尾独立的像素鱼，养成不会改动实拍的原始尺寸。</p>`,
   );
   if (r.photoId) {
     try {
@@ -1011,7 +1016,7 @@ function recordForm(r?: CatchRecord) {
   studyPhotoBlob = undefined;
   modal(
     r ? "编辑鱼获手记" : "拍一尾，留住这个瞬间",
-    `<form id="record-form" data-id="${r?.id ?? ""}">${!r ? `<label class="photo-upload">${icon("camera")}<strong>拍照 / 从相册选择</strong><span>相机照片仅保存在你的设备</span><input name="photo" id="photo-input" type="file" accept="image/*" capture="environment" required><img id="photo-preview" alt="待记录的鱼获照片" hidden></label>` : ""}<label>路亚鱼种<select name="species" required ${r?.added ? "disabled" : ""}>${!r&&!IS_STUDY?'<option value="">请对照照片选择鱼种</option>':""}${speciesKeys.map((k) => `<option value="${k}" ${r?.species === k ? "selected" : ""}>${SPECIES[k].name}</option>`).join("")}</select></label><div class="form-row"><label>体长 / cm<input name="length" type="number" step="0.1" min="1" max="300" required value="${r?.length ?? ""}" ${r?.added ? "disabled" : ""} placeholder="38.5"></label><label>重量 / kg<input name="weight" type="number" step="0.01" min="0" max="500" required value="${r?.weight ?? ""}" placeholder="1.20"></label></div><label>记录日期<input name="at" type="datetime-local" value="${toLocalInput(r?.at ?? Date.now())}" required></label><label>关联钓点<select name="spot"><option value="">不关联钓点</option>${S()
+    `<form id="record-form" data-id="${r?.id ?? ""}">${!r ? `<label class="photo-upload">${icon("camera")}<strong>拍照 / 从相册选择</strong><span>相机照片仅保存在你的设备</span><input name="photo" id="photo-input" type="file" accept="image/*" capture="environment" required><img id="photo-preview" alt="待记录的鱼获照片" hidden></label>` : ""}<label>路亚鱼种<select name="species" required ${r?.added ? "disabled" : ""}>${!r&&!IS_STUDY?'<option value="">请对照照片选择鱼种</option>':""}${speciesKeys.map((k) => `<option value="${k}" ${r?.species === k ? "selected" : ""}>${SPECIES[k].name}</option>`).join("")}</select></label><div class="form-row"><label>体长 / cm<input name="length" type="number" step="0.1" min="1" max="300" required value="${r?.length ?? ""}" ${r?.added ? "disabled" : ""} placeholder="38.5"></label><label>重量 / kg<input name="weight" type="number" step="${r?.source==="game"?"0.001":"0.01"}" min="0" max="500" required value="${r?.weight ?? ""}" placeholder="1.20"></label></div><label>记录日期<input name="at" type="datetime-local" value="${toLocalInput(r?.at ?? Date.now())}" required></label><label>关联钓点<select name="spot"><option value="">不关联钓点</option>${S()
       .spots.map(
         (p) =>
           `<option value="${p.id}" ${r?.spotId === p.id ? "selected" : ""}>${esc(p.name)}</option>`,

@@ -892,30 +892,116 @@
   font: bold 15px system-ui;
   min-height: 45px;
 }
-.steal23 {
-  grid-column: 1/-1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.raid-title,
+.prize23 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 10px;
-  background-size: cover;
+  padding: 10px 1px;
+  color: #f2f7f4;
+  font: 15px system-ui;
 }
-.steal23 > b,
-.steal23 > p {
-  grid-column: 1/-1;
+.raid-title small,
+.prize23 span {
+  color: #ffdc90;
+  font-size: 13px;
 }
-#arena .steal23 button {
+.raid23 p {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #aed8dd;
+  margin: 12px 0 0;
+}
+.steal23 {
   display: grid;
+  position: relative;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  align-items: center;
   justify-items: center;
-  background: #0e2435ab;
-  border: 1px solid #72e7c3;
-  color: #adffe2;
-  min-width: 0;
-  font: bold 12px system-ui;
+  height: clamp(270px, 48dvh, 452px);
+  overflow: hidden;
+  padding: 12px 4px;
+  border: 1px solid #508094;
+  background-size: cover;
+  background-position: center;
 }
-.steal23 img {
-  width: 90%;
-  animation: bob22 1s infinite alternate;
+.steal23.few {
+  grid-template-columns: 1fr;
+}
+.steal23 button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border: none;
+  background: none;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  cursor: pointer;
+}
+.steal23 button img {
+  display: block;
+  image-rendering: pixelated;
+  width: 80%;
+  max-height: 80%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 1px #11253a);
+  animation: drift23 4.5s ease-in-out var(--phase) infinite alternate;
+}
+.steal23.few img {
+  width: 64%;
+}
+.steal23 button:nth-child(even) img {
+  scale: -1 1;
+}
+.steal23 button span {
+  font: 600 12px/22px system-ui;
+  color: #cfeced;
+  padding: 0 7px;
+  background: #0a1a31c9;
+  border: 1px solid #547886;
+  border-radius: 6px;
+}
+.steal23 button[aria-pressed="true"] img {
+  filter: drop-shadow(0 0 5px #ffe89a);
+}
+.steal23 button[aria-pressed="true"] span {
+  background: #ffd780;
+  color: #353122;
+  border-color: #fff1af;
+}
+.steal23 button[aria-pressed="true"] span:before {
+  content: "◆ ";
+  color: #6f4618;
+}
+.steal23 button:disabled {
+  opacity: 0.75;
+}
+.steal23 button[aria-pressed="true"]:disabled {
+  opacity: 1;
+}
+@keyframes drift23 {
+  from {
+    transform: translate(-11%, 3%) rotate(-3deg);
+  }
+  50% {
+    transform: translate(0, -7%) rotate(2deg);
+  }
+  to {
+    transform: translate(10%, 4%) rotate(1deg);
+  }
+}
+#arena.calm .steal23 img {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .steal23 button img {
+    animation: none;
+  }
 }
 #arena .invite {
   padding: 16px;

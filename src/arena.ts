@@ -11,8 +11,9 @@ import {
 } from "./combat";
 import { link, code } from "./duel-link";
 import { fishSrc } from "./fish-art";
-import { SPECIES, TRAITS, type MapKey } from "./data";
+import { SPECIES, TRAITS, MAPS, type MapKey } from "./data";
 import { assetUrl } from "./paths";
+import { styles, dyes } from "./styles-fish";
 import { playTone } from "./sound";
 
 function skillIcon(k: number) {
@@ -81,7 +82,7 @@ export function mountArena(
       `<div><b>${label} · ${SPECIES[u.species].name}</b><div class="vital"><i style="width:${(100 * u.hp) / u.max}%"></i></div><small>${u.hp}/${u.max}　<span>${"◆".repeat(u.energy)}${"◇".repeat(4 - u.energy)}</span> ${u.poison ? "毒×" + u.poison : ""}</small></div>`;
     const sprite = (u: Unit) =>
       `<div class="fin"><img style="width:${Math.min(100, 60 + u.max * 0.21)}%" src="${fishSrc(u.species, u.trait, u.mod, u.dye)}" alt="${TRAITS[u.trait].name}"><em></em></div>`;
-    root.innerHTML = `<div class="duo"></div><div class="pool" style="background-image:linear-gradient(#081e3440,#05122d40),url('${assetUrl("assets/depth-" + map + "-g02.webp")}')">${sprite(a)}${sprite(b)}<strong></strong></div><div role="status" class="wire"></div><div class="moves"></div><div class="last23"></div><details class="review"><summary>回合记录</summary><ol></ol></details><details><summary>技能说明 · 同回合出招</summary>${skills.map((s) => "<p>" + s[0] + "　" + s[2] + "</p>").join("")}<p>潜影后接突袭 +10。对中毒目标释放雷暴 +12。反击可以反弹连招。</p><p>先耗尽体力的一方落败。12 回合后比较剩余体力比例。◆ 代表能量，最多四格。</p></details>${back}`;
+    root.innerHTML = `<div class="duo"></div><div class="pool" style="background-image:linear-gradient(#081e3440,#05122d40),url('${assetUrl("assets/depth-" + map + "-g02.webp")}')">${sprite(a)}${sprite(b)}<strong></strong></div><div role="status" class="wire"></div><div class="moves"></div><div class="last23"></div><details class="review"><summary>回合记录</summary><small>数字为各自的体力变化</small><ol></ol></details><details><summary>技能说明 · 同回合出招</summary>${skills.map((s) => "<p>" + s[0] + "　" + s[2] + "</p>").join("")}<p>潜影后接突袭 +10。对中毒目标释放雷暴 +12。反击可以反弹连招。</p><p>先耗尽体力的一方落败。12 回合后比较剩余体力比例。◆ 代表能量，最多四格。</p></details>${back}`;
     const pool = root.querySelector<HTMLElement>(".pool")!,
       wire = root.querySelector<HTMLElement>(".wire")!,
       buttons = root.querySelector<HTMLElement>(".moves")!;
@@ -98,7 +99,9 @@ export function mountArena(
         ? "守卫准备使用「" + skills[ai][0] + "」 · 请选择技能"
         : remote.length >= round
           ? "好友已出招 · 请选择技能"
-          : "好友切磋 · 同时出招";
+          : take
+            ? "偷鱼挑战 · 同时出招"
+            : "好友切磋 · 同时出招";
       buttons.innerHTML = skills
         .map(
           ([title, short, desc, color, glyph], k) =>
@@ -140,7 +143,7 @@ export function mountArena(
         " " +
         (newer.hp > old.hp ? "+" : "") +
         (newer.hp - old.hp);
-      const detail = report(i, a, x) + "　/　" + report(j, b, y);
+      const detail = "我 " + report(i, a, x) + "　/　对方 " + report(j, b, y);
       log.push(detail);
       root.querySelector(".review ol")!.innerHTML = log
         .map((r) => "<li>" + r + "</li>")
@@ -284,25 +287,61 @@ export function mountArena(
           if (visit)
             visit.onclick = () => {
               const fish = foe.stock!;
-              buttons.innerHTML = `<div class="steal23" style="background-image:url('${assetUrl("assets/depth-" + foe.habitat + "-g02.webp")}')"><b>点一尾带回自己的鱼缸</b>${fish.map((f) => `<button><img src="${fishSrc(f.species, f.trait, f.mod, f.dye)}" alt="">${SPECIES[f.species].name} · ${TRAITS[f.trait].name}</button>`).join("")}<p role="status"></p></div>`;
-              let taken = false;
-              buttons.querySelectorAll("button").forEach(
-                (btn, k) =>
-                  (btn.onclick = () => {
-                    if (taken) return;
-                    try {
-                      take(fish[k]);
-                      taken = true;
-                      buttons.innerHTML =
-                        '<h3>鱼苗已入缸</h3><button data-action="go-tank">去看伙伴</button>';
-                    } catch (e) {
-                      buttons.querySelector("p")!.textContent = (
-                        e as Error
-                      ).message;
-                    }
-                  }),
-              );
-              buttons.scrollIntoView({ block: "nearest" });
+              const place = foe.habitat!;
+              const layout = fish.length < 4;
+              root.innerHTML = `<section class="raid23">
+                <div class="raid-title"><b>好友鱼缸 · ${MAPS[place].name}</b><small>任选 1 尾鱼苗</small></div>
+                <div class="steal23 ${layout ? "few" : ""}" style="--rows:${Math.ceil(fish.length / (layout ? 1 : 2))};background-image:linear-gradient(#051e3038,#0716273a),url('${assetUrl("assets/depth-" + place + "-g02.webp")}')">
+                  ${fish.map((f, i) => `<button type="button" style="--phase:-${i * 1.4}s" aria-pressed="${!i}"><img src="${fishSrc(f.species, f.trait, f.mod, f.dye)}" alt=""><span>${SPECIES[f.species].name}</span></button>`).join("")}
+                </div>
+                <div class="prize23" aria-live="polite"></div>
+                <button type="button" class="pixel-btn mint wide" id="take23">带回这尾鱼苗</button>
+                <p role="status">只带走鱼苗，好友保留原鱼。</p>
+              </section>${back}`;
+              const claim = root.querySelector<HTMLButtonElement>("#take23")!;
+              const choices =
+                root.querySelectorAll<HTMLButtonElement>(".steal23 button");
+              const prize = root.querySelector(".prize23")!;
+              let pick = 0,
+                taken = false;
+              function select(k: number) {
+                if (taken) return;
+                pick = k;
+                choices.forEach((el, n) =>
+                  el.setAttribute("aria-pressed", String(n === k)),
+                );
+                const f = fish[k];
+                prize.innerHTML = `<b>${SPECIES[f.species].name}</b><span>${TRAITS[f.trait].name} · ${styles[f.mod ?? 0].name} · ${dyes[f.dye ?? 0]}</span>`;
+              }
+              select(0);
+              choices.forEach((btn, k) => (btn.onclick = () => select(k)));
+              claim.onclick = () => {
+                if (taken) return;
+                try {
+                  take(fish[pick]);
+                  taken = true;
+                  playTone(sound, "catch");
+                  choices.forEach((el) => (el.disabled = true));
+                  claim.replaceWith(
+                    Object.assign(document.createElement("button"), {
+                      className: "pixel-btn mint wide",
+                      textContent: "去鱼缸看伙伴",
+                    }),
+                  );
+                  root.querySelector<HTMLElement>(
+                    ".raid23>.pixel-btn",
+                  )!.dataset.action = "go-tank";
+                  root.querySelector(".raid23 p")!.textContent =
+                    "鱼苗已入缸 · 成长从零开始";
+                  root.querySelector(".raid-title small")!.textContent =
+                    "领取成功";
+                } catch (e) {
+                  root.querySelector(".raid23 p")!.textContent = (
+                    e as Error
+                  ).message;
+                }
+              };
+              root.closest(".modal-body")?.scrollTo(0, 0);
             };
         }
         return;

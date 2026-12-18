@@ -1,9 +1,22 @@
 import { it, expect } from "vitest";
-import { initialState, validateState, petStats } from "../src/domain";
+import {
+  initialState,
+  validateState,
+  petStats,
+  settleCast,
+} from "../src/domain";
 import { mapKeys } from "../src/data";
 import { fishRuns } from "../src/fish-art";
 import { inWater, tides } from "../src/waters";
 import { turn, fighter, legal } from "../src/combat";
+it("keeps small game fish weights at gram precision", () => {
+  const s = initialState("小溪");
+  const c = settleCast(s, "demo", true, "palechub", 8.7);
+  expect(c?.record.weight).toBe(0.009);
+  expect(validateState(JSON.parse(JSON.stringify(s))).records[0].weight).toBe(
+    0.009,
+  );
+});
 it("keeps names, skin, growth, dye and stats through save and restore", () => {
   const s = initialState("溪流");
   const pet = s.pets[0];

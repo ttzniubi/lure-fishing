@@ -1,5 +1,6 @@
 import {
   type Fighter,
+  type Fry,
   legal,
   skills,
   costs,
@@ -33,6 +34,7 @@ export function mountArena(
   sound: boolean,
   motion: boolean,
   reward?: (win: boolean) => number,
+  take?: (fry: Fry) => void,
 ) {
   root.classList.toggle("calm", !motion);
   let channel: ReturnType<typeof link> | undefined,
@@ -43,7 +45,16 @@ export function mountArena(
     advance = () => {};
   const back =
     '<button type="button" class="text-link" data-action="battle-lobby">返回竞技大厅</button>';
+  const native = (
+    window as Window & { ReefNFC?: { postMessage: (cmd: string) => void } }
+  ).ReefNFC;
+  let listen: ((e: Event) => void) | undefined;
+  const stop = () => {
+    if (listen) window.removeEventListener("reefTap", listen);
+    native?.postMessage("off");
+  };
   const dispose = () => {
+    stop();
     finish = true;
     clearTimeout(timeout);
     channel?.close();
@@ -60,6 +71,8 @@ export function mountArena(
     }
   }
   function begin(foe: Fighter) {
+    stop();
+    const log: string[] = [];
     let [a, b] = [fighter(me), fighter(foe)],
       round = 1,
       selected = -1,
@@ -67,8 +80,8 @@ export function mountArena(
     const hud = (u: Unit, label: string) =>
       `<div><b>${label} · ${SPECIES[u.species].name}</b><div class="vital"><i style="width:${(100 * u.hp) / u.max}%"></i></div><small>${u.hp}/${u.max}　<span>${"◆".repeat(u.energy)}${"◇".repeat(4 - u.energy)}</span> ${u.poison ? "毒×" + u.poison : ""}</small></div>`;
     const sprite = (u: Unit) =>
-      `<div class="fin"><img style="width:${Math.min(100, 60 + u.max * 0.21)}%" src="${fishSrc(u.species, u.trait)}" alt="${TRAITS[u.trait].name}"><em></em></div>`;
-    root.innerHTML = `<div class="duo"></div><div class="pool" style="background-image:linear-gradient(#081e3440,#05122d40),url('${assetUrl("assets/depth-" + map + "-g02.webp")}')">${sprite(a)}${sprite(b)}<strong></strong></div><div role="status" class="wire"></div><div class="moves"></div><details><summary>技能说明 · 同回合出招</summary>${skills.map((s) => "<p>" + s[0] + "　" + s[2] + "</p>").join("")}<p>先耗尽体力的一方落败。12 回合后比较剩余体力比例。◆ 代表能量，最多四格。</p></details>${back}`;
+      `<div class="fin"><img style="width:${Math.min(100, 60 + u.max * 0.21)}%" src="${fishSrc(u.species, u.trait, u.mod, u.dye)}" alt="${TRAITS[u.trait].name}"><em></em></div>`;
+    root.innerHTML = `<div class="duo"></div><div class="pool" style="background-image:linear-gradient(#081e3440,#05122d40),url('${assetUrl("assets/depth-" + map + "-g02.webp")}')">${sprite(a)}${sprite(b)}<strong></strong></div><div role="status" class="wire"></div><div class="moves"></div><div class="last23"></div><details class="review"><summary>回合记录</summary><ol></ol></details><details><summary>技能说明 · 同回合出招</summary>${skills.map((s) => "<p>" + s[0] + "　" + s[2] + "</p>").join("")}<p>潜影后接突袭 +10。对中毒目标释放雷暴 +12。反击可以反弹连招。</p><p>先耗尽体力的一方落败。12 回合后比较剩余体力比例。◆ 代表能量，最多四格。</p></details>${back}`;
     const pool = root.querySelector<HTMLElement>(".pool")!,
       wire = root.querySelector<HTMLElement>(".wire")!,
       buttons = root.querySelector<HTMLElement>(".moves")!;
@@ -89,7 +102,7 @@ export function mountArena(
       buttons.innerHTML = skills
         .map(
           ([title, short, desc, color, glyph], k) =>
-            `<button type="button" data-move="${k}" style="--ink:${color}" ${legal(a, k) ? "" : "disabled"} title="${desc}">${skillIcon(k)}<b>${title}</b><small>${a.wait[k] ? "冷却 " + a.wait[k] + " 回合" : costs[k] > a.energy ? "还差 " + (costs[k] - a.energy) + " 能量" : short}</small></button>`,
+            `<button type="button" data-move="${k}" style="--ink:${color}" ${legal(a, k) ? "" : "disabled"} title="${desc}">${skillIcon(k)}<b>${title}</b><small>${a.wait[k] ? "冷却 " + a.wait[k] + " 回合" : costs[k] > a.energy ? "还差 " + (costs[k] - a.energy) + " 能量" : k === 0 && a.last === 2 ? "追击 +10" : k === 5 && b.poison ? "引爆 +12" : short}</small></button>`,
         )
         .join("");
       buttons.querySelectorAll("button").forEach(
@@ -120,6 +133,19 @@ export function mountArena(
       }
       selected = -1;
       const [x, y] = turn(a, b, i, j);
+      const combo =
+        i === 0 && a.last === 2 ? "追击" : i === 5 && b.poison ? "引爆" : "";
+      const report = (k: number, old: Unit, newer: Unit) =>
+        skills[k][0] +
+        " " +
+        (newer.hp > old.hp ? "+" : "") +
+        (newer.hp - old.hp);
+      const detail = report(i, a, x) + "　/　" + report(j, b, y);
+      log.push(detail);
+      root.querySelector(".review ol")!.innerHTML = log
+        .map((r) => "<li>" + r + "</li>")
+        .join("");
+      root.querySelector(".last23")!.textContent = combo + " " + detail;
       playTone(sound, i === 4 ? "feed" : "hit");
       wire.textContent = skills[i][0] + "　×　" + skills[j][0];
       pool.querySelectorAll<HTMLElement>(".fin").forEach((el, n) => {
@@ -156,6 +182,31 @@ export function mountArena(
           610,
         );
         const color = skills[k][3];
+        const burst = document.createElement("span");
+        burst.className = "attack23 fx" + k;
+        burst.style.color = color;
+        burst.style.left =
+          ([1, 4].includes(k) ? (n ? 76 : 24) : n ? 24 : 76) + "%";
+        burst.textContent = ["╱╱", "◇", "彡", "✧", "✚", "ϟ"][k];
+        pool.append(burst);
+        const effect = burst.animate(
+          [
+            { opacity: 0, transform: "scale(.3)" },
+            { opacity: 1, transform: "scale(1.3)", offset: 0.39 },
+            { opacity: 0, transform: "scale(1.6) translateY(-14px)" },
+          ],
+          { duration: 620, delay: 160, fill: "both" },
+        );
+        effect.onfinish = () => burst.remove();
+        if (k === 5)
+          pool.animate(
+            [
+              { filter: "brightness(1)" },
+              { filter: "brightness(1.55) saturate(1.6)" },
+              { filter: "brightness(1)" },
+            ],
+            500,
+          );
         if ([1, 4, 5].includes(k)) {
           const halo = document.createElement("i");
           halo.className = "halo" + (k === 5 ? " storm" : "");
@@ -224,12 +275,42 @@ export function mountArena(
               ? "练习完成 · 不消耗资源"
               : "好友切磋 · 不计排名") +
           "</p>";
+        if (take && foe.stock?.length) {
+          buttons.innerHTML +=
+            diff > 0
+              ? '<button type="button" id="visit23">潜入好友鱼缸 · 偷鱼苗</button>'
+              : "<p>原鱼安全留在你的鱼缸</p>";
+          const visit = root.querySelector<HTMLButtonElement>("#visit23");
+          if (visit)
+            visit.onclick = () => {
+              const fish = foe.stock!;
+              buttons.innerHTML = `<div class="steal23" style="background-image:url('${assetUrl("assets/depth-" + foe.habitat + "-g02.webp")}')"><b>点一尾带回自己的鱼缸</b>${fish.map((f) => `<button><img src="${fishSrc(f.species, f.trait, f.mod, f.dye)}" alt="">${SPECIES[f.species].name} · ${TRAITS[f.trait].name}</button>`).join("")}<p role="status"></p></div>`;
+              let taken = false;
+              buttons.querySelectorAll("button").forEach(
+                (btn, k) =>
+                  (btn.onclick = () => {
+                    if (taken) return;
+                    try {
+                      take(fish[k]);
+                      taken = true;
+                      buttons.innerHTML =
+                        '<h3>鱼苗已入缸</h3><button data-action="go-tank">去看伙伴</button>';
+                    } catch (e) {
+                      buttons.querySelector("p")!.textContent = (
+                        e as Error
+                      ).message;
+                    }
+                  }),
+              );
+              buttons.scrollIntoView({ block: "nearest" });
+            };
+        }
         return;
       }
       timeout = window.setTimeout(
         () => {
           round++;
-          ai = npc(b, round);
+          ai = npc(b, round, a);
           draw();
         },
         motion ? 900 : 400,
@@ -239,8 +320,31 @@ export function mountArena(
   }
   if (enemy) begin(enemy);
   else {
-    root.innerHTML = `<div class="invite"><div class="eyebrow">FRIEND MATCH　/　1 VS 1</div><h3>约一位钓友切磋</h3><p>一人开房，另一人输入房间码。只同步鱼的战斗属性和招式，不计奖励。</p><button class="pixel-btn mint" id="host">创建房间</button><input placeholder="输入 10 位房间码" aria-label="房间码" maxlength="10" autocapitalize="characters"><button class="pixel-btn coral" id="join">加入好友房间</button></div><p class="wire" role="status"></p>${back}`;
+    root.innerHTML = `<div class="invite"><div class="eyebrow">FRIEND MATCH　/　1 VS 1</div><h3>${take ? "偷鱼挑战" : "好友切磋"}</h3><p>${take ? "双方展示最多 6 尾。胜者可偷同款鱼苗，原鱼保留。" : "一人开房，另一人输入房间码。"}</p><button class="pixel-btn mint" id="host">创建房间</button><input placeholder="输入 10 位房间码" aria-label="房间码" maxlength="10" autocapitalize="characters"><button class="pixel-btn coral" id="join">加入好友房间</button>${native ? '<button class="pixel-btn" id="reader23">NFC 碰一碰加入</button>' : ""}</div><p class="wire" role="status"></p>${back}`;
+    const mode = take ? "R" : "D";
+    let busy = false;
+    if (native) {
+      listen = (e) => {
+        const detail = String((e as CustomEvent).detail);
+        if (!/^[DR][0-9A-F]{10}$/.test(detail)) {
+          info(detail);
+          return;
+        }
+        if (detail[0] !== mode) {
+          info("请和房主选择同一种模式。");
+          return;
+        }
+        if (!busy) {
+          root.querySelector("input")!.value = detail.slice(1);
+          start(false);
+        }
+      };
+      window.addEventListener("reefTap", listen);
+      root.querySelector<HTMLButtonElement>("#reader23")!.onclick = () =>
+        native.postMessage("read");
+    }
     function start(host: boolean) {
+      if (busy) return;
       const room = host
         ? code()
         : root.querySelector("input")!.value.trim().toUpperCase();
@@ -248,6 +352,8 @@ export function mountArena(
         info("请输入完整的 10 位房间码。");
         return;
       }
+      busy = true;
+      native?.postMessage("off");
       root.querySelector(".invite")!.innerHTML =
         "<p>房间码 · 仅分享给好友</p><h2>" +
         room +
@@ -261,6 +367,13 @@ export function mountArena(
           el.textContent = "请长按房间码复制";
         }
       };
+      if (host && native) {
+        const tap = document.createElement("button");
+        tap.className = "pixel-btn mint";
+        tap.textContent = "开启 NFC 碰一碰";
+        tap.onclick = () => native.postMessage(mode + room);
+        root.querySelector(".invite")!.append(tap);
+      }
       info("正在连接…");
       channel = link(
         room,

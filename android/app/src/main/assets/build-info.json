@@ -1,5 +1,5 @@
 {
-  "version": "V2.2-DUEL",
+  "version": "V2.3-REEF",
   "sourceBranch": "codex/lure-v2-gameplay",
   "species": 10,
   "rods": 8,
@@ -20,5 +20,5 @@
   "club": true,
   "skills": 6,
   "photoCheck": "MobileNetV1",
-  "friendDuel": true
+  "friendDuel": true, "nurseryRaid": true, "mapRules":8, "fishMods":5, "fishDyes":5
 }

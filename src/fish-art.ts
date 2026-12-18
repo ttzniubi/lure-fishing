@@ -293,9 +293,9 @@ const cache = new Map<string, Run[]>();
 export function fishRuns(
   species: SpeciesKey,
   frame = 0,
-  trait: TraitKey = "normal",
+  trait: TraitKey = "normal",mod=0,dye=0,
 ): Run[] {
-  const key = species + "-" + trait + "-" + frame;
+  const key = species + "-" + trait+"."+mod+"."+dye + "-" + frame;
   const prior = cache.get(key);
   if (prior) return prior;
   const d = speciesArt[species],
@@ -635,6 +635,39 @@ export function fishRuns(
         break;
     }
   }
+  if(dye){
+    const row=[[],['#772641','#d63c49','#fc7954','#ffc681'],['#193576','#266ac1','#40c2ef','#9efffa'],['#45247b','#793cc2','#c786ff','#ffcbf2'],['#824119','#dc8126','#f2bf3d','#ffef97']][dye]
+    for(let y=0;y<CELL_H;y++)for(let x=0;x<55;x++){
+      const c=board[y][x];if(!c||c===ink||c===pearl)continue
+      const l=(parseInt(c.slice(1,3),16)+parseInt(c.slice(3,5),16)*2+parseInt(c.slice(5),16))/4
+      board[y][x]=row[Math.min(3,Math.floor(l/58))]
+    }
+  }
+  if(mod===1){
+    for(const x of [20,30,40]){
+      shape([x+2,17,x-7,3+dir,x+6,9,x+11,17],"#b02547")
+      line("#ff9953",x-5,5+dir,x+6,10,x+10,16)
+      line(pearl,x+1,9,x+5,12)
+    }
+    line('#ffcb73',22,21,32,18,34,21,43,18)
+  }else if(mod===2){
+    for(const x of [21,30,39]){
+      shape([x,14,x+5,11,x+10,14,x+8,22,x+3,25,x,21],'#25457f')
+      line('#6fbbef',x,15,x+5,12,x+9,15,x+7,20,x+4,23)
+      line(pearl,x+3,15,x+6,14)
+    }
+  }else if(mod===3){
+    for(const t of [-1,1]){
+      shape([34,20,11,20+t*(15+dir),23,20+t*14,42,20+t*2],'#9258e9')
+      line('#fcd0ff',14,20+t*(14+dir),23,20+t*14,41,20+t*2)
+      line('#f8abfe',23,20+t*10,33,20+t*3)
+    }
+  }else if(mod===4){
+    shape([41,12,39,4,45,8,49,1,53,8,59,4,57,12],'#ffbb35')
+    line('#fff599',40,4,45,8,49,1,53,8,58,5)
+    line('#c4792d',41,12,57,12)
+    shape([47,9,49,6,51,9,49,11],'#ef4160')
+  }
   // One-pixel keyline for readability against both the lit shallows and deep water.
   for (let y = 0; y < CELL_H; y++)
     for (let x = 0; x < CELL_W; x++) {
@@ -661,12 +694,12 @@ export function fishRuns(
   return result;
 }
 const svgCache = new Map<string, string>();
-export function fishSrc(species: SpeciesKey, trait: TraitKey = "normal") {
-  const key = species + "-" + trait;
+export function fishSrc(species: SpeciesKey, trait: TraitKey = "normal",mod=0,dye=0) {
+  const key = species + "-" + trait+"."+mod+"."+dye;
   const prev = svgCache.get(key);
   if (prev) return prev;
   const groups = new Map<string, string>();
-  for (const [x, y, w, c] of fishRuns(species, 0, trait))
+  for (const [x, y, w, c] of fishRuns(species, 0, trait,mod,dye))
     groups.set(
       c,
       (groups.get(c) ?? "") + "M" + x + " " + y + "h" + w + "v1h-" + w + "Z",

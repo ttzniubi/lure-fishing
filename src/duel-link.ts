@@ -1,6 +1,6 @@
 import { realtimeURL } from "./auth";
-import { type Fighter } from "./combat";
-import { speciesKeys, TRAITS } from "./data";
+import { type Fighter, type Fry } from "./combat";
+import { speciesKeys, TRAITS, mapKeys } from "./data";
 export function code() {
   return Array.from(crypto.getRandomValues(new Uint8Array(5)), (x) =>
     x.toString(16).padStart(2, "0"),
@@ -9,6 +9,30 @@ export function code() {
     .toUpperCase();
 }
 // Ephemeral unranked play. Only publish bounded combat stats, a random seat and moves.
+async function commit(seat: string, round: number, n: number, salt: string) {
+  const bytes = new TextEncoder().encode([seat, round, n, salt].join("/"));
+  return Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    (x) => x.toString(16).padStart(2, "0"),
+  ).join("");
+}
+function specimen(f: Fry) {
+  if (
+    !f ||
+    !speciesKeys.includes(f.species) ||
+    !Object.hasOwn(TRAITS, f.trait) ||
+    ![f.mod ?? 0, f.dye ?? 0].every(
+      (n) => Number.isInteger(n) && n >= 0 && n <= 4,
+    )
+  )
+    return;
+  return {
+    species: f.species,
+    trait: f.trait,
+    mod: f.mod ?? 0,
+    dye: f.dye ?? 0,
+  };
+}
 function opponent(f: Fighter): Fighter | undefined {
   if (!f || !speciesKeys.includes(f.species) || !Object.hasOwn(TRAITS, f.trait))
     return;
@@ -20,7 +44,12 @@ function opponent(f: Fighter): Fighter | undefined {
     hp < 50
   )
     return;
-  return { species, trait, hp, attack, speed, defense };
+  const look = specimen(f);
+  if (!look || !f.habitat || !mapKeys.includes(f.habitat)) return;
+  const stock = Array.isArray(f.stock)
+    ? (f.stock.slice(0, 6).map(specimen).filter(Boolean) as Fry[])
+    : [];
+  return { ...look, hp, attack, speed, defense, stock, habitat: f.habitat };
 }
 export function link(
   room: string,
@@ -31,9 +60,14 @@ export function link(
   info: (s: string) => void,
 ) {
   const ws = new WebSocket(realtimeURL),
-    topic = "realtime:lure22-" + room,
+    topic = "realtime:lure23-" + (me.stock?.length ? "raid-" : "duel-") + room,
     seat = code(),
-    moves: number[] = [];
+    moves: number[] = [],
+    salts: string[] = [],
+    hashes: string[] = [],
+    theirHashes: string[] = [],
+    verified: number[] = [];
+  let verifying = false;
   let other = "",
     paired = false,
     ready = false,
@@ -50,7 +84,16 @@ export function link(
       push("broadcast", {
         type: "broadcast",
         event: "match",
-        payload: { seat, other, host, me, moves, bye },
+        payload: {
+          seat,
+          other,
+          host,
+          me,
+          hashes,
+          moves: moves.slice(0, theirHashes.length),
+          salts: salts.slice(0, theirHashes.length),
+          bye,
+        },
       });
   };
   function close() {
@@ -91,7 +134,7 @@ export function link(
     });
   ws.onclose = () => fail("连接断开，请返回后重试。");
   ws.onerror = () => fail("暂时无法联网，可返回挑战水域守卫。");
-  ws.onmessage = (e) => {
+  ws.onmessage = async (e) => {
     let m;
     try {
       m = JSON.parse(e.data);
@@ -128,16 +171,19 @@ export function link(
     const foe = opponent(p.me);
     if (
       !foe ||
+      !!me.stock?.length !== !!foe.stock?.length ||
+      !Array.isArray(p.salts) ||
+      !Array.isArray(p.hashes) ||
+      p.hashes.length > 12 ||
+      !p.hashes.every(
+        (v: unknown) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v),
+      ) ||
       !Array.isArray(p.moves) ||
       p.moves.length > 12 ||
       !p.moves.every((n: number) => Number.isInteger(n) && n >= 0 && n < 6)
     )
       return;
-    if (p.bye) {
-      if (paired) onMoves(p.moves);
-      if (other) fail("好友已离开房间。");
-      return;
-    }
+    if (p.bye && !paired) return;
     seen = Date.now();
     if (!other) {
       other = p.seat;
@@ -148,12 +194,49 @@ export function link(
       onStart(foe);
       send();
     }
-    if (paired) onMoves(p.moves);
+    if (!paired) return;
+    if (theirHashes.length < p.hashes.length) {
+      theirHashes.push(...p.hashes.slice(theirHashes.length));
+      send();
+    }
+    if (!verifying && p.moves.length > verified.length) {
+      verifying = true;
+      try {
+        while (
+          verified.length <
+          Math.min(p.moves.length, hashes.length, theirHashes.length)
+        ) {
+          const r = verified.length,
+            salt = p.salts[r];
+          if (
+            typeof salt !== "string" ||
+            salt.length !== 30 ||
+            (await commit(other, r, p.moves[r], salt)) !== theirHashes[r]
+          ) {
+            fail("招式校验失败，请重新开房。");
+            return;
+          }
+          verified.push(p.moves[r]);
+        }
+        if (!closed) onMoves([...verified]);
+      } finally {
+        verifying = false;
+      }
+    }
+    if (p.bye && !verifying) fail("好友已离开房间。");
   };
   return {
-    play(n: number) {
-      moves.push(n);
-      send();
+    async play(n: number) {
+      try {
+        const salt = code() + code() + code();
+        const h = await commit(seat, moves.length, n, salt);
+        moves.push(n);
+        salts.push(salt);
+        hashes.push(h);
+        send();
+      } catch {
+        fail("请使用支持安全连接的浏览器。");
+      }
     },
     close,
   };

@@ -1,0 +1,48 @@
+export const styles = [
+  {
+    name: "原生",
+    note: "保留天然体色",
+    color: "#80eaca",
+    hp: 0,
+    atk: 0,
+    def: 0,
+    spd: 0,
+  },
+  {
+    name: "焰刃",
+    note: "攻击 +6　防御 −3",
+    color: "#ff8d71",
+    hp: 0,
+    atk: 6,
+    def: -3,
+    spd: 0,
+  },
+  {
+    name: "潮甲",
+    note: "防御 +5　体力 +12　速度 −4",
+    color: "#76ccff",
+    hp: 12,
+    atk: 0,
+    def: 5,
+    spd: -4,
+  },
+  {
+    name: "星翼",
+    note: "速度 +8　攻击 −2",
+    color: "#dda4ff",
+    hp: 0,
+    atk: -2,
+    def: 0,
+    spd: 8,
+  },
+  {
+    name: "金冠",
+    note: "体力 +24　攻击 −3",
+    color: "#ffd26c",
+    hp: 24,
+    atk: -3,
+    def: 0,
+    spd: 0,
+  },
+] as const;
+export const dyes = ["原色", "珊瑚", "冰蓝", "紫晶", "琥珀"];

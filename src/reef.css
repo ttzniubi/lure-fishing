@@ -1,0 +1,1161 @@
+.game23 {
+  --bottom: 0px;
+  --head: 58px;
+  --night: #091929;
+  font-family: system-ui, sans-serif;
+}
+.game23 .page-footer,
+.game23 .page-heading .eyebrow,
+.game23 .page-heading p,
+.game23 .gear-screen .page-heading,
+.game23 .loadout > div:first-child,
+.game23 .map-grid {
+  display: none;
+}
+.game23 .page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  gap: 8px;
+}
+.game23 .page-heading h1 {
+  font: bold 21px system-ui;
+  margin: 0;
+}
+.game23 .page-heading .heading-actions {
+  margin: 0;
+  width: auto;
+}
+.game23 .page-heading .pixel-btn {
+  font: 700 13px system-ui;
+  padding: 8px 12px;
+  min-height: 39px;
+}
+.game23 .topbar {
+  background: #0e2133;
+  height: var(--head);
+  border-bottom: 1px solid #365066;
+}
+.game23 .mobile-wordmark {
+  align-items: center;
+  gap: 5px;
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+.mobile-wordmark .icon {
+  width: 32px;
+  height: 32px;
+}
+.community23 {
+  color: #bce4eb;
+  font-size: 13px;
+  margin-left: auto;
+  margin-right: 16px;
+}
+.game23 .mobile-nav {
+  height: var(--bottom);
+  padding: 8px 5px env(safe-area-inset-bottom);
+  background: #0e2133;
+  border-top: 1px solid #486176;
+}
+.game23 .mobile-nav a {
+  gap: 2px;
+  font: 600 12px system-ui;
+  color: #a6c1d5;
+}
+.game23 .mobile-nav a.active {
+  color: #74f5c8;
+}
+.game23 .mobile-nav a.active:before {
+  top: -8px;
+}
+.game23 .mobile-nav a .icon {
+  opacity: 1;
+  width: 28px;
+  height: 28px;
+}
+.game23 .mobile-nav a:nth-child(3) .icon {
+  box-sizing: content-box;
+  margin-top: -16px;
+  padding: 7px 12px;
+  background: #ffc362;
+  box-shadow:
+    inset 0 -4px #d78145,
+    0 0 0 4px #0e2133;
+  border-radius: 14px;
+  filter: none;
+}
+.game23 .mobile-nav a:nth-child(3) {
+  color: #ffdb85;
+}
+.game23:is([data-route="home"], [data-route="tank"]) #main {
+  padding: 0 !important;
+  max-width: none;
+}
+.reef {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--bottom) - var(--head));
+  min-height: 460px;
+  margin: auto;
+  max-width: 1200px;
+  background: #0e2133;
+}
+.reef .reef-screen {
+  flex: 1 1 0;
+  width: 100%;
+  border: 0;
+  aspect-ratio: auto;
+  min-height: 210px;
+  background: #0d3647;
+}
+.reef .game-canvas canvas {
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+}
+.reef button,
+.profile-links button,
+#skin23 button[type="button"] {
+  background: none;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+.hud23 {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(#051829ad, transparent);
+  padding: 12px 13px 30px;
+  pointer-events: none;
+}
+.hud23 > * {
+  pointer-events: auto;
+}
+.hud23 a,
+.hud23 button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 37px;
+  padding: 5px 11px;
+  background: #071b2cd9;
+  border: 1px solid #94e7cf85;
+  border-radius: 6px;
+  color: #eaffef;
+  font: 600 14px system-ui;
+}
+.hud23 button {
+  font-size: 22px;
+  line-height: 1;
+}
+.side23 {
+  position: absolute;
+  top: 65px;
+  right: 12px;
+  display: grid;
+  gap: 9px;
+}
+.side23 button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 48px;
+  height: 54px;
+  background: linear-gradient(160deg, #11293fbd, #0c1527cb);
+  box-shadow: inset 0 0 0 1px #bbf2ff56;
+  border-radius: 9px;
+  color: #ffefc1;
+  font: 700 11px system-ui;
+}
+.side23 img {
+  width: 31px;
+  height: 31px;
+  filter: drop-shadow(0px 2px 1px #040d2f);
+}
+.side23 button:disabled {
+  filter: grayscale(0.7);
+}
+.reef-screen.immersive .hud23,
+.reef-screen.immersive .side23 {
+  display: none;
+}
+.reef .fullscreen-exit {
+  background: #ffda70;
+  color: #071729;
+  padding: 10px;
+}
+.tide-info {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent, #061522d9);
+  padding: 22px 14px 10px;
+  text-shadow: 0 2px #051421;
+  color: #e7fff6;
+  font: 600 13px system-ui;
+}
+.tide-info span {
+  display: block;
+}
+.tide-info .meal-tracker {
+  color: #ffe4a2;
+}
+.pet-id {
+  background: linear-gradient(110deg, #1a3d50, #132737);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  border-block: 1px solid #305368;
+  height: 76px;
+}
+.pet-id button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+}
+.pet-id button:first-child div {
+  min-width: 0;
+  flex: 1;
+}
+.pet-id button:first-child img {
+  width: clamp(40px, 13vw, 84px);
+  height: auto;
+}
+.pet-id button:first-child strong {
+  display: block;
+  font-size: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pet-id button:first-child small {
+  color: #bfdbed;
+  font-size: 11px;
+  white-space: nowrap;
+  display: block;
+}
+.pet-id i {
+  display: block;
+  background: #07192c;
+  height: 5px;
+  margin-top: 5px;
+}
+.pet-id b {
+  display: block;
+  height: 100%;
+  background: #5be1b7;
+}
+.pet-id button:not(:first-child) {
+  display: grid;
+  justify-items: center;
+  font: 600 12px system-ui;
+  min-width: 38px;
+  color: #d3f2fe;
+}
+.pet-id button:not(:first-child) img {
+  width: 31px;
+  height: 31px;
+  image-rendering: pixelated;
+}
+.pet-id button:last-child {
+  padding: 0 10px;
+  min-height: 42px;
+  place-items: center;
+  background: linear-gradient(#a6ffe1, #50d9af);
+  color: #0d3029;
+  border-radius: 7px;
+  box-shadow: inset 0 -4px #31a689;
+  font: bold 14px system-ui;
+}
+.tiles23 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 10px 12px 14px;
+}
+.tiles23 button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  text-align: left;
+  display: grid;
+  align-content: end;
+  background:
+    linear-gradient(20deg, #0b1936 4%, #161c2b10 86%),
+    var(--art) center 54% / cover;
+  height: clamp(76px, 12dvh, 152px);
+  border: 1px solid #57728b;
+  padding: 10px 13px;
+  clip-path: polygon(
+    7px 0,
+    100% 0,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    0 100%,
+    0 7px
+  );
+}
+.tiles23 b {
+  font: 900 20px system-ui;
+  color: white;
+  text-shadow: 0 2px #15172a;
+}
+.tiles23 span {
+  color: #ffda85;
+  font-size: 12px;
+  font-weight: 700;
+}
+.tiles23 button + button span {
+  color: #ffb99c;
+}
+.tiles23 button img {
+  position: absolute;
+  right: -4%;
+  top: 1%;
+  width: 72%;
+  z-index: -1;
+  transform: scaleX(-1) rotate(-10deg);
+}
+.trick23,
+.profile-links {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 8px 12px 0;
+}
+.trick23 button,
+.profile-links > * {
+  font: 600 13px system-ui;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 2px;
+  background: #17334a;
+  color: #daf6ff;
+  border: 1px solid #31526b;
+}
+.reef button:active,
+#skin23 button:active {
+  filter: brightness(1.35);
+  transform: translateY(2px);
+}
+.skinView {
+  background-size: cover;
+  background-position: center;
+  display: grid;
+  place-items: center;
+  height: clamp(110px, 23dvh, 220px);
+  border: 1px solid #4d7896;
+}
+.skinView img {
+  width: 75%;
+  height: 100%;
+  min-height: 0;
+  image-rendering: pixelated;
+}
+#skin23 {
+  gap: 11px;
+}
+.skinrow {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+#skin23 .skinrow button {
+  border: 1px solid #446179;
+  background: #0e2135;
+  min-height: 42px;
+  font: 600 13px system-ui;
+}
+#skin23 .skinrow button[aria-pressed="true"] {
+  color: var(--paint);
+  border-color: currentColor;
+  background: #27445b;
+}
+.skinrow i {
+  display: block;
+  margin: 3px auto;
+  width: 24px;
+  height: 6px;
+  background: var(--paint);
+}
+.skinNote {
+  font: 13px/1.6 system-ui;
+  color: #ffda93;
+}
+#skin23 .mini-stats {
+  margin: 0;
+}
+.water-rule,
+.game-guide summary,
+.fold23 summary {
+  padding: 12px;
+  font: bold 14px system-ui;
+  color: #ffe0a1;
+  background: #162c42;
+}
+.game-guide summary,
+.fold23 summary {
+  cursor: pointer;
+}
+.game23 .game-guide:not([open]),
+.game23 .settings-panel {
+  padding: 0;
+}
+.game23 .settings-panel details[open] {
+  padding: 12px;
+}
+.game23 .profile-links {
+  padding: 10px 0;
+}
+.game23 .profile-layout > div {
+  display: grid;
+  gap: 8px;
+}
+.game23 .profile-layout .settings-panel {
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .game23 {
+    --bottom: calc(64px + env(safe-area-inset-bottom));
+    --head: 52px;
+  }
+  .game23 .main-column {
+    padding-bottom: 0;
+  }
+  .game23 .app-shell {
+    padding-bottom: var(--bottom);
+    min-height: 100dvh;
+  }
+  .game23 .topbar {
+    padding-inline: 12px;
+  }
+  .game23 .topbar-tools {
+    gap: 10px;
+  }
+  .game23 main#main {
+    padding: 14px 12px;
+  }
+  .game23 .tabs {
+    margin: 10px 0;
+    gap: 4px;
+  }
+  .game23 .tabs button {
+    font: 600 13px system-ui;
+    padding: 8px 10px;
+  }
+  .game23 .tabs::-webkit-scrollbar,
+  .scroll23::-webkit-scrollbar {
+    display: none;
+  }
+  .game23 .journal-summary {
+    margin: 10px 0;
+  }
+  .game23 .journal-summary > div {
+    padding: 8px 4px;
+  }
+  .game23 .journal-summary strong {
+    font-size: 21px;
+  }
+  .game23 .club-entry {
+    padding: 10px;
+    margin: 12px 0;
+  }
+  .game23 .empty {
+    padding: 24px 8px;
+    background:
+      linear-gradient(#0e253966, #08172ccc),
+      url("/assets/shore-reed-g02.webp") center/cover;
+  }
+  .game23 .empty p {
+    display: none;
+  }
+  .game23 .gear-grid.scroll23 {
+    display: flex;
+    overflow: auto;
+    scroll-snap-type: x mandatory;
+    gap: 9px;
+    margin: 0;
+  }
+  .game23 .gear-grid.scroll23 article {
+    flex: 0 0 70%;
+    scroll-snap-align: start;
+  }
+  .game23 .gear-copy p:not(.capacity),
+  .game23 .gear-copy > span:not(.gear-brand) {
+    display: none;
+  }
+  .game23 .gear-copy,
+  .game23 .gear-art {
+    padding: 8px;
+  }
+  .game23 .gear-art {
+    height: 90px;
+  }
+  .game23 .gear-copy .pixel-btn {
+    margin-top: 5px;
+    min-height: 36px;
+    font-size: 13px;
+  }
+  .game23 .loadout {
+    margin: 8px 0;
+    padding: 8px;
+  }
+  .game23 .loadout-bonuses {
+    margin: 6px 0 0;
+  }
+  .game23 .loadout .equipped-slots img {
+    height: 42px;
+  }
+  .game23 .species-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .game23 .species-card {
+    min-height: 0;
+    padding: 8px;
+  }
+  .game23 .species-card :is(.eyebrow, p, .species-link, .badge, .codex-record) {
+    display: none;
+  }
+  .game23 .species-card .fish-portrait {
+    height: 78px;
+    margin: 15px 0 5px;
+  }
+  .game23 .species-card h2 {
+    font: bold 16px system-ui;
+    margin: 0;
+  }
+  .game23 .codex-summary {
+    margin: 0;
+    padding: 10px;
+  }
+  .game23 .codex-summary p,
+  .game23 .codex-stamps {
+    display: none;
+  }
+  .game23 .profile-card {
+    padding: 14px;
+  }
+  .game23 .profile-score {
+    margin: 8px 0;
+  }
+  .game23 .profile-card > .icon {
+    width: 50px;
+    height: 50px;
+  }
+  .game23 .gear-return {
+    margin: 0 0 8px;
+  }
+  .game23 .game-guide {
+    margin-top: 8px;
+  }
+  .game23 .fishing-layout,
+  .game23 .profile-layout {
+    gap: 8px;
+  }
+}
+
+.game23 .game-guide[open] {
+  padding: 10px;
+}
+.game23 .gear-return .text-link,
+.game23 .guide-switch .text-link {
+  background: #193249;
+  color: #9cdacb;
+  border: 1px solid #39556e;
+  min-height: 36px;
+  padding: 6px 9px;
+}
+.game23 .profile-links button {
+  background: #183349;
+  border: 1px solid #355774;
+}
+.account23 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account23 .fineprint {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.account23 button {
+  font-size: 14px;
+}
+.game23 .profile-layout .settings-panel,
+.game23 .profile-layout section {
+  margin-bottom: 0;
+}
+.atlas23 > div {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+.atlas23 button {
+  display: grid;
+  justify-items: center;
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  font: 12px system-ui;
+  color: #c9e8fd;
+  cursor: pointer;
+}
+.atlas23 img {
+  width: 100%;
+  height: 44px;
+  object-fit: contain;
+}
+.log23 {
+  display: grid;
+  gap: 10px;
+}
+.log23 button {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: start;
+  gap: 6px;
+  background:
+    linear-gradient(35deg, #051325f2, transparent),
+    url("/assets/depth-reed-g02.webp") center/cover;
+  height: clamp(130px, 29dvh, 330px);
+  padding: 18px;
+  border: 1px solid #4a7387;
+  color: white;
+  font: 14px system-ui;
+  cursor: pointer;
+}
+.log23 button + button {
+  background-image:
+    linear-gradient(35deg, #081930, transparent),
+    url("/assets/shore-reed-g02.webp");
+  height: clamp(100px, 19dvh, 225px);
+}
+.log23 img {
+  width: 42px;
+  height: 42px;
+}
+.log23 b {
+  font-size: 20px;
+}
+.game23 .cast-screen .fishing-layout,
+.game23 .cast-screen .fishing-layout > section,
+.game23 .cast-screen .rig-band,
+.game23 .rig-band > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.game23 .rig-band {
+  grid-template-columns: minmax(0, 1fr) 85px;
+}
+.game23 .rig-band .pixel-btn {
+  white-space: normal;
+}
+.game23 .game-guide p {
+  font-size: 14px;
+}
+.game23 .cast-screen .page-heading p {
+  display: block;
+  font-size: 12px;
+}
+.game23 .gear-screen .loadout .equipped-slots > div {
+  padding: 6px;
+  gap: 4px;
+  min-height: 0;
+}
+.game23 .gear-screen .loadout .equipped-slots {
+  margin: 0;
+}
+.game23 .gear-screen .loadout .equipped-slots span,
+.game23 .gear-screen .loadout .equipped-slots small {
+  display: none;
+}
+.game23 .gear-screen .loadout .equipped-slots strong {
+  margin: 0;
+  line-height: 1.35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+}
+.game23 .gear-screen .loadout .equipped-slots img {
+  margin: 0;
+  height: 35px;
+}
+.game23 .gear-screen .gear-copy {
+  gap: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7px;
+}
+.game23 .gear-screen .gear-copy p.capacity {
+  margin: 0;
+  min-height: 0;
+  line-height: 1.4;
+}
+.game23 .gear-screen .gear-grid .gear-card {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.game23 .gear-screen .gear-art {
+  height: 80px;
+  min-height: 80px;
+}
+.game23 .gear-screen .gear-art img {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+.game23 .gear-screen .gear-grid.scroll23 {
+  max-height: max(292px, calc(100dvh - 400px));
+}
+.game23 .gear-screen #room .eyebrow {
+  display: none;
+}
+.game23 .gear-screen #room {
+  padding: 7px;
+  margin-bottom: 8px;
+}
+.game23 .gear-screen #room header {
+  margin-bottom: 6px;
+}
+.game23 .gear-screen #room .rack {
+  margin-bottom: 3px;
+}
+.game23 .gear-screen .loadout .loadout-bonuses {
+  margin: 3px 0;
+}
+.game23 .gear-screen .loadout {
+  margin: 5px 0;
+}
+.game23 .gear-screen #room p {
+  margin: 3px 0;
+}
+.game23 .gear-screen .gear-return {
+  padding: 3px 7px;
+}
+.game23 .gear-screen .tabs {
+  margin: 4px 0;
+}
+.game23 .profile-layout .settings-panel summary {
+  min-height: 45px;
+}
+.game23 .atlas23 .fish-art {
+  max-height: 46px;
+}
+.game23 .mobile-nav {
+  z-index: 99;
+}
+.game23 .reef-screen.immersive ~ * {
+  visibility: hidden;
+}
+.game23 .gear-screen .loadout .equipped-slots strong {
+  font: 12px system-ui;
+}
+.game23 .gear-screen .loadout .loadout-bonuses {
+  padding: 6px 0 0;
+}
+.game23 .gear-screen .loadout {
+  gap: 0;
+}
+.game23 .gear-screen .gear-return {
+  position: static;
+}
+.challenge23 .hero23 {
+  min-height: 130px;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+  overflow: hidden;
+}
+.hero23 .fish-art {
+  width: 55%;
+  height: auto;
+}
+.hero23 > div {
+  min-width: 0;
+}
+.hero23 b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: bold 18px system-ui;
+}
+.challenge23 small {
+  display: block;
+  color: #bcd7eb;
+  font: 13px/1.5 system-ui;
+}
+.challenge23 .mini-stats {
+  margin: 10px 0;
+}
+.challenge23 > button:not(.pixel-btn) {
+  font: 700 17px system-ui;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  background: linear-gradient(110deg, #17314a, #101c32);
+  border: 1px solid #46647b;
+  color: #ffdc8f;
+  border-left: 4px solid currentColor;
+  margin: 9px 0;
+  width: 100%;
+  padding: 10px;
+  cursor: pointer;
+}
+.challenge23 > button:nth-of-type(2) {
+  color: #7be5cf;
+  background: linear-gradient(115deg, #114847, #10283e);
+}
+.challenge23 > button:nth-of-type(3) {
+  color: #deb0ff;
+  background: linear-gradient(115deg, #412e58, #1b213e);
+}
+.challenge23 > button div {
+  flex: 1;
+}
+.challenge23 > button img {
+  width: 36px;
+  height: 36px;
+}
+.lobby23 .modal-body,
+.workshop .modal-body {
+  padding: 14px;
+}
+#modal-root :is(.workshop, .tide, .lobby23) .modal-header {
+  padding: 9px 14px;
+}
+#modal-root :is(.workshop, .tide, .lobby23) .eyebrow {
+  display: none;
+}
+#modal-root .tide {
+  max-height: 96dvh;
+}
+#arena .pool {
+  height: clamp(138px, 31dvh, 340px);
+  background-size: 100% 100%;
+}
+#arena .pool .attack23 {
+  position: absolute;
+  top: 43%;
+  translate: -50% -50%;
+  font: 900 42px monospace;
+  filter: drop-shadow(0 0 8px currentColor);
+  text-shadow: 0 1px white;
+  pointer-events: none;
+}
+#arena .fx5 {
+  font-size: 100px !important;
+}
+#arena details {
+  margin: 0;
+}
+#arena .review ol {
+  padding-left: 20px;
+  margin: 0;
+}
+#arena .last23 {
+  font: 12px system-ui;
+  margin: 8px 0;
+  color: #ffdc92;
+}
+#arena #visit23,
+#arena .moves > button[data-action] {
+  grid-column: 1/-1;
+  color: #102337;
+  background: #87e5c1;
+  font: bold 15px system-ui;
+  min-height: 45px;
+}
+.steal23 {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+  background-size: cover;
+}
+.steal23 > b,
+.steal23 > p {
+  grid-column: 1/-1;
+}
+#arena .steal23 button {
+  display: grid;
+  justify-items: center;
+  background: #0e2435ab;
+  border: 1px solid #72e7c3;
+  color: #adffe2;
+  min-width: 0;
+  font: bold 12px system-ui;
+}
+.steal23 img {
+  width: 90%;
+  animation: bob22 1s infinite alternate;
+}
+#arena .invite {
+  padding: 16px;
+}
+.invite p {
+  font-size: 14px;
+}
+@media (max-height: 740px) {
+  #arena .pool {
+    height: 24dvh;
+  }
+  #arena .moves svg {
+    width: 23px;
+    height: 23px;
+  }
+  #arena .moves button {
+    padding-block: 3px;
+  }
+  #arena .wire {
+    margin: 6px 0;
+    padding: 6px;
+  }
+}
+
+@media (max-width: 900px) {
+  .game23 .gear-screen:has(.gear-return:not(.browsing)) :is(.tabs, .gear-grid) {
+    display: none;
+  }
+  .game23 .gear-screen:has(.browsing) #room {
+    display: none;
+  }
+  .game23 .gear-screen .gear-grid.scroll23 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-y: auto;
+    scroll-snap-type: y proximity;
+    max-height: max(320px, calc(100dvh - 406px));
+    padding: 0 2px 12px;
+  }
+  .game23 .gear-copy > h3 {
+    font: 700 13px system-ui;
+    margin: 3px 0;
+  }
+  .game23 .gear-copy .capacity {
+    font: 11px system-ui;
+  }
+  .game23 .gear-copy .pixel-btn {
+    padding: 5px;
+    font-size: 12px !important;
+  }
+  .game23 .gear-screen .tabs {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .game23 .gear-screen .tabs button {
+    padding: 8px;
+    font: 12px system-ui;
+  }
+  .game23 .gear-screen .gear-return .text-link:first-of-type:not(a) {
+    background: #66debd;
+    color: #132635;
+    font-weight: bold;
+  }
+  .game23 .gear-screen .gear-return .text-link {
+    font-size: 13px;
+  }
+  .game23 .species-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .game23 .species-grid .species-card {
+    padding: 5px;
+    margin: 0;
+  }
+  .game23 .species-grid .species-card .fish-portrait {
+    height: clamp(60px, 9dvh, 98px);
+    margin: 4px 0;
+  }
+  .game23 .species-grid .species-card .rarity {
+    display: none;
+  }
+  .game23 .species-card h2 {
+    font-size: 13px;
+  }
+  .game23 .species-no {
+    font-size: 10px;
+    position: static;
+  }
+  .game23 .guide-switch {
+    margin: 5px 0 10px;
+  }
+  .game23 .codex-summary .eyebrow {
+    display: none;
+  }
+  .game23 .codex-summary h2 {
+    margin: 0;
+    font-size: 19px;
+  }
+  .game23 .codex-summary .progress {
+    margin-top: 8px;
+  }
+  .game23 .atlas-panel {
+    margin-bottom: 8px;
+  }
+  .game23 .log23 button {
+    height: clamp(130px, calc((100dvh - 435px) * 0.56), 330px);
+  }
+  .game23 .log23 button + button {
+    height: clamp(100px, calc((100dvh - 435px) * 0.44), 230px);
+  }
+  .game23 .atlas-panel .atlas-active {
+    padding: 8px;
+  }
+  .game23 .atlas23 {
+    padding: 8px 10px;
+  }
+  .game23 .profile-card {
+    min-height: clamp(215px, 38dvh, 370px);
+  }
+  .game23 .profile-layout .profile-card {
+    margin: 0;
+  }
+  .game23 .rig-band {
+    margin-bottom: 8px;
+  }
+  .game23 .rig-band .pixel-btn {
+    padding: 6px;
+  }
+  .game23 .cast-screen .fishing-controls {
+    padding: 12px;
+  }
+  .game23 .cast-screen .fishing-controls h2 {
+    font: 700 18px system-ui;
+  }
+  .game23 .cast-screen .water-rule {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .bag23 .food-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .bag23 .food-card {
+    padding: 8px;
+    min-width: 0;
+  }
+  .bag23 .food-card .food-select {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 0;
+    width: 100%;
+  }
+  .bag23 .food-card .food-select img {
+    width: 36px;
+    height: 36px;
+  }
+  .bag23 .food-card .food-select strong {
+    font: bold 14px system-ui;
+  }
+  .bag23 .food-card .food-select span {
+    font: 12px system-ui;
+  }
+  .bag23 .food-motion,
+  .bag23 .food-card > p {
+    font: 12px/1.5 system-ui;
+    margin: 4px 0;
+    min-height: 0;
+  }
+  .bag23 .button-row {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 5px 0 0;
+    gap: 4px;
+  }
+  .bag23 .button-row .pixel-btn {
+    width: 100%;
+    font-size: 12px;
+    min-height: 35px;
+    padding: 5px;
+  }
+  .bag23 .modal-body {
+    padding: 10px;
+  }
+}
+@media (max-height: 765px) and (max-width: 500px) {
+  .game23[data-route="maps"] .page-heading {
+    display: none;
+  }
+  .game23[data-route="maps"] .tabs {
+    margin-top: 0;
+  }
+  .game23 .cast-screen .rig-band p {
+    display: none;
+  }
+  .game23 .cast-screen .page-heading p {
+    display: none;
+  }
+  .game23 .cast-screen .reel-score {
+    margin: 5px 0;
+  }
+}
+@media (max-width: 365px) {
+  .pet-id {
+    gap: 4px;
+    padding: 8px;
+  }
+  .pet-id button:first-child img {
+    display: none;
+  }
+  .community23 {
+    margin-right: 6px;
+  }
+  .pet-id button:last-child {
+    padding: 0 6px;
+  }
+  .tiles23 b {
+    font-size: 17px;
+  }
+}
+@media (max-height: 700px) {
+  .side23 {
+    gap: 4px;
+    top: 54px;
+  }
+  .side23 button {
+    width: 40px;
+    height: 46px;
+  }
+  .side23 img {
+    height: 25px;
+    width: 25px;
+  }
+  .pet-id {
+    height: 62px;
+  }
+  .tiles23 {
+    padding-block: 6px 12px;
+  }
+  .tiles23 button {
+    height: 70px;
+  }
+}

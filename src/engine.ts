@@ -1,3 +1,4 @@
+import {tides,inWater} from "./waters"
 import { landscapeSrc } from "./landscape";
 import { rig, lurePose } from "./rig";
 import { assetUrl } from "./paths";
@@ -137,6 +138,8 @@ class WaterScene extends Phaser.Scene {
   line?: Phaser.GameObjects.Graphics;
   ring?: Phaser.GameObjects.Arc;
   chargeBar?: Phaser.GameObjects.Rectangle;
+  homeZone=.5;homeWidth=.2;cooledAt=0
+  crystal?: Phaser.GameObjects.Rectangle;
   zoneRect?: Phaser.GameObjects.Rectangle;
   markerRect?: Phaser.GameObjects.Rectangle;
   bar?: Phaser.GameObjects.Container;
@@ -184,15 +187,15 @@ class WaterScene extends Phaser.Scene {
   }
   // Only build poses for fish actually visible in the scene. Cards and
   // swimming fish share the same pixel rows, including every mutation.
-  textureFor(species: SpeciesKey, trait: TraitKey = "normal", animate = false) {
-    const base = species + "-" + trait;
+  textureFor(species: SpeciesKey, trait: TraitKey = "normal", animate = false, mod=0,dye=0) {
+    const base = species + "-" + trait+"."+mod+"."+dye;
     const count =
       animate && !this.options.state().settings.reducedMotion ? 5 : 1;
     for (let frame = 0; frame < count; frame++) {
       const name = base + (frame ? "-f" + frame : "");
       if (this.textures.exists(name)) continue;
       const texture = this.textures.createCanvas(name, CELL_W * 2, CELL_H * 2)!;
-      for (const [x, y, w, c] of fishRuns(species, frame, trait)) {
+      for (const [x, y, w, c] of fishRuns(species, frame, trait,mod,dye)) {
         texture.context.fillStyle = c;
         texture.context.fillRect(x * 2, y * 2, w * 2, 2);
       }
@@ -223,11 +226,13 @@ class WaterScene extends Phaser.Scene {
       this.game.events.removeAllListeners("blur"),
     );
   }
+  aspect=1;
+  backdrop?:Phaser.GameObjects.Image
   terrain(map: MapKey) {
     const look = MAP_LOOK[map];
     this.add.rectangle(400, 250, W, H, look.deep);
     if (this.textures.exists("water-scene"))
-      this.add.image(400, 250, "water-scene").setDisplaySize(W, H);
+      this.backdrop=this.add.image(400, 250, "water-scene").setDisplaySize(W, H);
     else this.add.rectangle(400, 90, W, 180, look.water, 0.6);
   }
   background(map: MapKey) {
@@ -298,7 +303,7 @@ class WaterScene extends Phaser.Scene {
     const texture = this.textureFor(
       p.species,
       p.trait,
-      this.options.mode === "tank",
+      this.options.mode === "tank",p.mod,p.dye,
     );
     const image = this.add.image(x, y, texture);
     const width = fishWidth(lengthOf(p)) * factor;
@@ -308,7 +313,7 @@ class WaterScene extends Phaser.Scene {
     return image;
   }
   tankWidth(length: number) {
-    return 60 + 490 * (1 - Math.exp(-length / 86));
+    return 132 + 385 * (1 - Math.exp(-length / 68));
   }
   toy?: Phaser.GameObjects.Graphics;
   trick(kind: import("./aquarium").Trick, x = 400, y = 254) {
@@ -319,6 +324,32 @@ class WaterScene extends Phaser.Scene {
   }
   createTank() {
     this.background(this.options.state().activeMap);
+    const host=this.game.canvas.parentElement!
+    const fit=()=>{
+     if(!host.isConnected||!host.clientHeight||!host.clientWidth)return
+     this.aspect=host.clientWidth/host.clientHeight/1.6
+     this.scale.updateBounds()
+     this.scale.displayScale.set(W/host.clientWidth,H/host.clientHeight)
+     this.backdrop?.setDisplaySize(W*Math.max(1,.68/this.aspect),H*Math.max(1,this.aspect))
+    }
+    const obs=new ResizeObserver(fit)
+    obs.observe(host);fit()
+    this.scale.on('resize',fit)
+    this.events.once('shutdown',()=>{obs.disconnect();this.scale.off('resize',fit)})
+    if(!this.options.state().settings.reducedMotion){
+      // Distant shoals move behind the player's selectable fish.
+      for(let i=0;i<9;i++){
+        const right=i<5,v=right?1:-1
+        const x=right?-65-i*36:865+(i-5)*36
+        const y=(right?152:348)+[0,14,-13,7,-7][i%5]
+        const shadow=this.add.graphics().setDepth(2)
+        shadow.fillStyle(right?0x97fff6:0x7adccc,.23)
+          .fillEllipse(0,0,21,5).fillTriangle(-6,0,-16,-4,-16,4)
+        shadow.x=x;shadow.y=y;shadow.scaleX=v
+        this.tweens.add({targets:shadow,x:x+v*1160,duration:right?27500:34000,repeat:-1})
+        this.tweens.add({targets:shadow,y:y+5,duration:890+i*102,yoyo:true,repeat:-1})
+      }
+    }
     this.toy = this.add.graphics().setDepth(13);
     this.input.on(
       "pointerdown",
@@ -388,7 +419,7 @@ class WaterScene extends Phaser.Scene {
       }
       f.setData("form", p.trait);
       f.setDisplaySize(width, width / 2);
-      f.setData("textureBase", this.textureFor(p.species, p.trait, true));
+      f.setData("textureBase", this.textureFor(p.species, p.trait, true,p.mod,p.dye));
       f.setData("cadence", Math.round(169 - SPECIES[p.species].speed * 4));
       if (p.id === state.selected) this.selected = f;
     });
@@ -414,6 +445,12 @@ class WaterScene extends Phaser.Scene {
     );
     this.game.canvas.parentElement!.dataset.fishMood = mood ?? "";
     this.splash(f.x, f.y, 0xa6e3f1, 7);
+    if(!this.options.state().settings.reducedMotion){
+      for(let i=0;i<2;i++){
+        const wave=this.add.ellipse(f.x,f.y,85,85*this.aspect).setStrokeStyle(2,i?0x81ebff:0xffe4a6,.78).setDepth(14)
+        this.tweens.add({targets:wave,scale:3,alpha:0,delay:i*110,duration:690,onComplete:()=>wave.destroy()})
+      }
+    }
   }
   feedFx(id: string, food: FoodKey) {
     if (this.options.mode !== "tank" || this.mealId) return;
@@ -492,7 +529,17 @@ class WaterScene extends Phaser.Scene {
           b.width * (1.2 - glow * 0.25),
           b.width * (1.2 - glow * 0.25) * 0.65,
         );
-      f.setDisplaySize(b.width * scale, b.width * scale * 0.5);
+      f.setDisplaySize(b.width * scale, b.width * scale * 0.5*this.aspect);
+      if(this.selected===f&&!state.settings.reducedMotion){
+        const c=rgba(TRAITS[f.getData("form") as TraitKey].color)
+        const dx=b.vx<0?1:-1
+        for(let z=0;z<11;z++){
+          const t=((this.elapsed+z*107)%1177)/1177
+          const r=6-4*t
+          this.toy!.fillStyle(z%2?c:0x8cffe2,(1-t)*.85).fillRect(b.x+dx*(b.width*.41+t*72),b.y+(Math.sin(t*7+z*4)*20-25*t)*this.aspect,r,Math.max(1,r*this.aspect))
+        }
+        if(b.play||meal)this.toy!.lineStyle(2,0xffe5a1,.6).strokeEllipse(b.x,b.y,b.width*(1+Math.sin(this.elapsed/155)*.12),b.width*.53*this.aspect)
+      }
       if (Math.abs(b.vx) > 3) f.setFlipX(b.vx < 0);
       f.setAngle(
         this.options.state().settings.reducedMotion
@@ -667,6 +714,10 @@ class WaterScene extends Phaser.Scene {
     this.zoneRect = this.add.rectangle(0, 2, 150, 24, 0x42c8b5).setOrigin(0);
     this.markerRect = this.add.rectangle(0, -8, 8, 44, 0xf1bd4a).setOrigin(0);
     this.bar.add([this.zoneRect, this.markerRect]);
+    if(this.options.state().activeMap==='crystal'){
+      this.crystal=this.add.rectangle(0,2,150,24,0x95adff).setOrigin(0)
+      this.bar.add(this.crystal);this.bar.bringToTop(this.markerRect)
+    }
     this.bar.setVisible(false);
     this.input.on("pointerdown", () => {
       if (this.status.phase === "ready") {
@@ -1012,6 +1063,11 @@ class WaterScene extends Phaser.Scene {
       }
     }
   }
+  moveBar(){
+    const s=this.status
+    Object.assign(s,tides(this.options.state().activeMap,this.elapsed-this.phaseAt,this.tackle.speed,this.homeZone,this.homeWidth,s.hits,this.elapsed-this.cooledAt))
+    this.crystal?.setPosition((1-s.zone-s.zoneWidth/2)*640,2).setSize(s.zoneWidth*640,24)
+  }
   emit() {
     this.options.onStatus?.({ ...this.status });
   }
@@ -1044,7 +1100,7 @@ class WaterScene extends Phaser.Scene {
       this.status.phase = "reeling";
       this.status.title = this.status.overload
         ? "巨物上钩！张力失控可能断竿"
-        : "稳住！在薄荷绿区内收线";
+        : this.crystal?"蓝紫和绿色都能收线":"稳住！在薄荷绿区内收线";
       this.status.hint =
         "点击收线或按空格，命中 " + this.tackle.target + " 次。";
       this.phaseAt = this.elapsed;
@@ -1056,15 +1112,15 @@ class WaterScene extends Phaser.Scene {
             ? 0.09
             : 0.045
           : 0);
-      this.status.zone = 0.3 + Math.random() * 0.4;
+      this.homeZone=this.status.zone = 0.3 + Math.random() * 0.4;
+      this.homeWidth=this.status.zoneWidth;this.cooledAt=this.elapsed;this.moveBar()
       this.bar?.setVisible(true);
       this.emit();
     } else if (phase === "reeling") {
       const good =
-        Math.abs(this.status.marker - this.status.zone) <
-        this.status.zoneWidth / 2;
+        inWater(this.options.state().activeMap,this.status.marker,this.status.zone,this.status.zoneWidth);
       if (good) {
-        this.status.hits++;
+        this.status.hits++;this.cooledAt=this.elapsed;
         this.status.title = `漂亮！收线 ${this.status.hits}/${this.tackle.target}`;
         this.options.onHit?.();
         if (!this.options.state().settings.reducedMotion)
@@ -1079,7 +1135,7 @@ class WaterScene extends Phaser.Scene {
       if (this.status.hits >= this.tackle.target) this.finish(true);
       else if (this.status.misses >= 3) this.finish(false, true);
       else {
-        this.status.zone = 0.25 + Math.random() * 0.5;
+        this.homeZone = 0.25 + Math.random() * 0.5;this.moveBar()
         this.emit();
       }
     }
@@ -1258,9 +1314,7 @@ class WaterScene extends Phaser.Scene {
     )
       this.finish(false);
     if (this.status.phase === "reeling") {
-      this.status.marker =
-        0.5 +
-        0.48 * Math.sin((this.elapsed - this.phaseAt) / this.tackle.speed);
+      this.moveBar()
       this.zoneRect
         ?.setPosition((this.status.zone - this.status.zoneWidth / 2) * 640, 2)
         .setSize(this.status.zoneWidth * 640, 24);

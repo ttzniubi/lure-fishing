@@ -17,7 +17,10 @@ import {
   type GearSlot,
 } from "./data";
 import { RODS, RARITY } from "./v2-data";
+import {styles} from "./styles-fish"
 export interface Pet {
+  mod?:number
+  dye?:number
   id: string;
   species: SpeciesKey;
   name: string;
@@ -199,20 +202,20 @@ export function gearBonus(s: State) {
 export function petStats(s: State, p: Pet, map = s.activeMap) {
   const sp = SPECIES[p.species],
     g = gearBonus(s),
-    level = Math.floor(p.growth / 20);
+    level = Math.floor(p.growth / 20),mod=styles[p.mod??0];
   return {
-    hp: 90 + level * 5 + Math.floor(lengthOf(p) / 2),
+    hp: mod.hp + 90 + level * 5 + Math.floor(lengthOf(p) / 2),
     attack:
-      sp.atk +
+      sp.atk + mod.atk +
       level +
       g.attack +
       (p.trait === "flame" ? 8 + (map === "lava" ? 4 : 0) : 0),
     defense:
-      sp.def +
+      sp.def + mod.def +
       Math.floor(level / 2) +
       g.defense +
       (p.trait === "armor" ? 8 + (map === "crystal" ? 4 : 0) : 0),
-    speed: sp.speed + Math.floor(level / 2) + (p.trait === "haste" ? 8 : 0),
+    speed: sp.speed + mod.spd + Math.floor(level / 2) + (p.trait === "haste" ? 8 : 0),
   };
 }
 export function feed(s: State, petId: string, food: FoodKey, now = Date.now()) {
@@ -614,6 +617,7 @@ export function validateState(input: unknown): State {
     id: str(p.id, 100),
     species: key(p.species, speciesKeys),
     name: str(p.name, 24),
+      mod:int(p.mod??0,0,4),dye:int(p.dye??0,0,4),
     baseLength: num(p.baseLength, 1, 300),
     ...(p.adultCm !== undefined ? { adultCm: num(p.adultCm, 0, 60) } : {}),
     growth: num(p.growth, 0, 200),

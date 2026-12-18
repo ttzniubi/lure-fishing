@@ -1,5 +1,13 @@
 import { type TraitKey, type SpeciesKey } from "./data";
-export type Fighter = {
+export type Fry = {
+  species: SpeciesKey;
+  trait: TraitKey;
+  mod?: number;
+  dye?: number;
+};
+export type Fighter = Fry & {
+  stock?: Fry[];
+  habitat?: import("./data").MapKey;
   species: SpeciesKey;
   trait: TraitKey;
   hp: number;
@@ -28,7 +36,14 @@ export const skills = [
   ["雷暴漩涡", "耗能 4", "高伤害，穿透潜影。被镜潮反击克制", "#ffb673", "ϟ"],
 ] as const;
 export function fighter(f: Fighter) {
-  return { ...f, max: f.hp, energy: 0, poison: 0, wait: [0, 0, 0, 0, 0, 0] };
+  return {
+    ...f,
+    max: f.hp,
+    energy: 0,
+    poison: 0,
+    last: -1,
+    wait: [0, 0, 0, 0, 0, 0],
+  };
 }
 export type Unit = ReturnType<typeof fighter>;
 export const costs = [0, 0, 0, 0, 2, 4];
@@ -40,8 +55,10 @@ function strike(a: Unit, b: Unit, i: number, j: number) {
     (a.speed > b.speed ? 3 : 0) +
     (a.trait === "thunder" ? 6 : a.trait === "flame" ? 4 : 0);
   const hit = [18, 0, 9, 9, 0, 51][i];
+  const combo =
+    (a.last === 2 && i === 0 ? 10 : 0) + (b.poison && i === 5 ? 12 : 0);
   const raw = hit
-    ? Math.max(4, hit + power - (b.trait === "frost" ? 6 : 0))
+    ? Math.max(4, hit + power + combo - (b.trait === "frost" ? 6 : 0))
     : 0;
   return {
     damage: j === 1 ? 0 : j === 2 && [0, 3].includes(i) ? 0 : raw,
@@ -62,6 +79,7 @@ export function turn(a: Unit, b: Unit, i: number, j: number) {
     return {
       ...u,
       hp,
+      last: k,
       energy: Math.min(4, u.energy - costs[k] + [2, 1, 1, 1, 0, 0][k]),
       poison: Math.max(0, poison - 1),
       wait: u.wait.map((n, s) =>
@@ -74,7 +92,14 @@ export function turn(a: Unit, b: Unit, i: number, j: number) {
     next(b, j, i, x.damage, y.reflect),
   ];
 }
-export function npc(u: Unit, round: number) {
+export function npc(u: Unit, round: number, foe?: Unit) {
+  if (foe && round > 1) {
+    if ((u.poison || u.hp < u.max * 0.32) && legal(u, 4)) return 4;
+    if (foe.energy === 4 && legal(u, 1) && Math.random() < 0.55) return 1;
+    if (legal(u, 5) && (!legal(foe, 1) || foe.poison)) return 5;
+    if (u.last === 2 && foe.wait[1]) return 0;
+    if (foe.last === 0 && legal(u, 2) && Math.random() < 0.6) return 2;
+  }
   const pool = [0, 0, 1, 2, 3, 3, 4, 5, 5, 5].filter(
     (k) => legal(u, k) && (k !== 4 || u.hp < u.max - 25 || u.poison),
   );

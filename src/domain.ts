@@ -617,7 +617,7 @@ export function validateState(input: unknown): State {
     id: str(p.id, 100),
     species: key(p.species, speciesKeys),
     name: str(p.name, 24),
-      mod:int(p.mod??0,0,4),dye:int(p.dye??0,0,4),
+      mod:int(p.mod??0,0,styles.length-1),dye:int(p.dye??0,0,4),
     baseLength: num(p.baseLength, 1, 300),
     ...(p.adultCm !== undefined ? { adultCm: num(p.adultCm, 0, 60) } : {}),
     growth: num(p.growth, 0, 200),

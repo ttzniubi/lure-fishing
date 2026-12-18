@@ -35,6 +35,30 @@ export const skills = [
   ["月泉净化", "耗能 2", "清除中毒并恢复 28 点体力", "#5ee3ab", "✚"],
   ["雷暴漩涡", "耗能 4", "高伤害，穿透潜影。被镜潮反击克制", "#ffb673", "ϟ"],
 ] as const;
+export function moveInfo(mod: number | undefined, k: number) {
+  if (mod === 5 && k === 0)
+    return [
+      "机炮连射",
+      "三连射 · +2能",
+      "三发合计增伤 5，蓄力两格。可被反击或闪避",
+      "#ff9c58",
+    ] as const;
+  if (mod === 6 && k === 5)
+    return [
+      "火箭齐射",
+      "耗能 4",
+      "双弹爆炸，伤害增加 16。穿透潜影，可被反击",
+      "#ff7467",
+    ] as const;
+  if (mod === 7 && k === 2)
+    return [
+      "推进闪避",
+      "喷射 · +2能",
+      "喷射躲避突袭和毒刺，蓄力两格，下一轮突袭伤害 +10",
+      "#69efff",
+    ] as const;
+  return skills[k];
+}
 export function fighter(f: Fighter) {
   return {
     ...f,
@@ -58,7 +82,14 @@ function strike(a: Unit, b: Unit, i: number, j: number) {
   const combo =
     (a.last === 2 && i === 0 ? 10 : 0) + (b.poison && i === 5 ? 12 : 0);
   const raw = hit
-    ? Math.max(4, hit + power + combo - (b.trait === "frost" ? 6 : 0))
+    ? Math.max(
+        4,
+        hit +
+          power +
+          combo +
+          (a.mod === 5 && i === 0 ? 5 : a.mod === 6 && i === 5 ? 16 : 0) -
+          (b.trait === "frost" ? 6 : 0),
+      )
     : 0;
   return {
     damage: j === 1 ? 0 : j === 2 && [0, 3].includes(i) ? 0 : raw,
@@ -80,7 +111,10 @@ export function turn(a: Unit, b: Unit, i: number, j: number) {
       ...u,
       hp,
       last: k,
-      energy: Math.min(4, u.energy - costs[k] + [2, 1, 1, 1, 0, 0][k]),
+      energy: Math.min(
+        4,
+        u.energy - costs[k] + [2, 1, u.mod === 7 ? 2 : 1, 1, 0, 0][k],
+      ),
       poison: Math.max(0, poison - 1),
       wait: u.wait.map((n, s) =>
         s === k ? [0, 2, 2, 3, 2, 1][s] : Math.max(0, n - 1),

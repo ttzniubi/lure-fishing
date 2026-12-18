@@ -22,7 +22,7 @@ function specimen(f: Fry) {
     !speciesKeys.includes(f.species) ||
     !Object.hasOwn(TRAITS, f.trait) ||
     ![f.mod ?? 0, f.dye ?? 0].every(
-      (n) => Number.isInteger(n) && n >= 0 && n <= 4,
+      (n, i) => Number.isInteger(n) && n >= 0 && n <= (i === 0 ? 7 : 4),
     )
   )
     return;
@@ -58,15 +58,17 @@ export function link(
   onStart: (foe: Fighter) => void,
   onMoves: (list: number[]) => void,
   info: (s: string) => void,
+  onVisit?: (v: unknown) => void,
 ) {
   const ws = new WebSocket(realtimeURL),
-    topic = "realtime:lure23-" + (me.stock?.length ? "raid-" : "duel-") + room,
+    topic = "realtime:lure232-" + (me.stock?.length ? "raid-" : "duel-") + room,
     seat = code(),
     moves: number[] = [],
     salts: string[] = [],
     hashes: string[] = [],
     theirHashes: string[] = [],
     verified: number[] = [];
+  let visit: unknown;
   let verifying = false;
   let other = "",
     paired = false,
@@ -89,6 +91,7 @@ export function link(
           other,
           host,
           me,
+          visit,
           hashes,
           moves: moves.slice(0, theirHashes.length),
           salts: salts.slice(0, theirHashes.length),
@@ -195,6 +198,7 @@ export function link(
       send();
     }
     if (!paired) return;
+    if (onVisit && p.visit && !p.bye) onVisit(p.visit);
     if (theirHashes.length < p.hashes.length) {
       theirHashes.push(...p.hashes.slice(theirHashes.length));
       send();
@@ -226,6 +230,12 @@ export function link(
     if (p.bye && !verifying) fail("好友已离开房间。");
   };
   return {
+    visit(value: unknown) {
+      if (!closed && paired) {
+        visit = value;
+        send();
+      }
+    },
     async play(n: number) {
       try {
         const salt = code() + code() + code();

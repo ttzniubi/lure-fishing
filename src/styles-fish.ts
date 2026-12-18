@@ -44,5 +44,32 @@ export const styles = [
     def: 0,
     spd: 0,
   },
+  {
+    name: "赤隼机炮",
+    note: "三连射 · 普攻伤害 +5，防御 −2",
+    color: "#ff9863",
+    hp: 0,
+    atk: 2,
+    def: -2,
+    spd: 0,
+  },
+  {
+    name: "深海火箭",
+    note: "火箭齐射 · 终结技伤害 +16，速度 −3",
+    color: "#ff797d",
+    hp: 8,
+    atk: 0,
+    def: 0,
+    spd: -3,
+  },
+  {
+    name: "离子推进",
+    note: "喷射闪避 · 多蓄 1 格能量，速度 +6",
+    color: "#68ebff",
+    hp: 0,
+    atk: -1,
+    def: 0,
+    spd: 6,
+  },
 ] as const;
 export const dyes = ["原色", "珊瑚", "冰蓝", "紫晶", "琥珀"];

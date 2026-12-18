@@ -1,5 +1,5 @@
 {
-  "version": "V2.3.1-LOGBOOK",
+  "version": "V2.3.2-RIPTIDE",
   "sourceBranch": "codex/lure-v2-gameplay",
   "species": 10,
   "rods": 8,
@@ -20,5 +20,5 @@
   "club": true,
   "skills": 6,
   "photoCheck": "MobileNetV1",
-  "friendDuel": true, "nurseryRaid": true, "mapRules":8, "fishMods":5, "fishDyes":5
+  "friendDuel": true, "nurseryRaid": true, "mapRules":8, "fishMods":8, "visitTools":2, "mechanicalMods":3, "fishDyes":5
 }

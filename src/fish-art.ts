@@ -667,6 +667,76 @@ export function fishRuns(
     line('#fff599',40,4,45,8,49,1,53,8,58,5)
     line('#c4792d',41,12,57,12)
     shape([47,9,49,6,51,9,49,11],'#ef4160')
+  }else if(mod>=5 && mod<=7){
+    // Three layers of braced steel fitted behind the gill. Leave the snout and lateral line visible.
+    const plate="#20334c",steel="#536e90",tin="#a1bed3",edge="#edfffa",shadow="#0c162c";
+    const paint=["#f48126","#f34346","#1cc8de"][mod-5],hot=["#ffcd4a","#ff9871","#96fffb"][mod-5]
+    const box=(x:number,y:number,w:number,h:number,c:string)=>{for(let i=0;i<h;i++)for(let j=0;j<w;j++)put(x+j,y+i,c)}
+    function vent(x:number,y:number,n:number){
+      for(let i=0;i<n;i++){const u=x+i*3;line(shadow,u,y,u-1,y+3);line(tin,u+1,y,u,y+3)}
+    }
+    function jet(x:number,y:number,z:number){
+      // Each pose changes the pixel flame at the exhaust.
+      const w=9+dir*z
+      shape([x,y-3,x-w+1,y-2,x-w+4,y-1,x-w-4,y,x-w+3,y+1,x-w,y+2,x,y+3],"#1065ee")
+      shape([x,y-2,x-w+3,y-1,x-w,y,x-4,y+1,x,y+2],"#1be4fc")
+      line(edge,x,y-1,x-6,y,x,y+1)
+      shape([x,y-4,x+10,y-3,x+15,y,x+11,y+4,x,y+4],shadow)
+      box(x+1,y-3,4,7,steel);box(x+2,y-3,1,7,hot);box(x+5,y-2,6,5,plate)
+      line(edge,x+3,y-3,x+11,y-2)
+      line(paint,x+5,y+3,x+10,y+3,x+13,y)
+    }
+    if(mod===7){
+      for(const sign of [-1,1]){
+        const y=20+sign*11
+        shape([42,18,32,y,18,y-3*sign,24,y+2*sign,36,y+3*sign,49,21],plate)
+        line(paint,42,21,34,y,23,y)
+        jet(19,y,sign)
+      }
+    }
+    shape([18,18,24,14,37,13,47,15,52,21,45,25,36,23,27,25,19,22],shadow)
+    shape([19,18,27,14,39,14,45,18,37,21,25,23,19,21],steel)
+    line(edge,21,17,28,14,39,14)
+    line(plate,19,20,33,20,40,16)
+    line(paint,19,21,26,23,35,21)
+    vent(25,16,3)
+    shape([34,14,43,12,54,15,57,19,49,25,42,26,34,22],plate)
+    line(tin,34,15,43,12,53,15,56,18)
+    shape([38,16,44,13,52,16,49,19,43,20,40,23],steel)
+    line(edge,43,14,52,16)
+    line(paint,42,24,48,23,54,18)
+    box(36,17,7,6,shadow);box(37,16,5,8,shadow);box(37,18,5,4,paint);box(38,17,3,6,paint)
+    box(38,18,3,4,hot);box(39,18,2,2,edge)
+    line(hot,52,14,57,13,61,14)
+    if(mod===5){
+      // Recoil cradle, striped ammunition box, paired barrels and muzzle sleeve.
+      shape([25,13,28,7,42,6,48,12,48,15,39,16],shadow)
+      box(29,7,12,7,steel);box(31,6,9,2,tin)
+      box(40,8,7,5,paint);box(41,8,6,1,hot)
+      box(46,7,21,7,shadow);box(47,8,21,2,steel);box(47,11,21,2,steel)
+      box(48,8,19,1,edge);box(48,11,19,1,tin)
+      for(const x of [48,57,65]){box(x,6,3,9,plate);box(x+1,7,1,6,steel);box(x,6,2,1,tin)}
+      box(66,8,2,2,hot);box(66,11,2,2,hot)
+      box(23,8,13,7,plate);box(24,8,10,2,paint)
+      for(let j=0;j<4;j++)box(25+j*2,11,1,3,hot)
+      line(tin,25,7,34,7)
+      box(32,23,7,3,shadow);box(33,23,5,2,paint)
+    }else if(mod===6){
+      for(const y of [4,10]){
+        const x=y===4?23:29
+        shape([x,y,x+22,y,x+29,y+2,x+23,y+5,x,y+5,x+3,y+2],shadow)
+        box(x+3,y+1,16,4,tin);box(x+4,y+3,16,2,steel)
+        box(x+2,y,4,5,paint);box(x+6,y+1,2,4,plate);box(x+13,y+1,2,4,plate)
+        shape([x+20,y,x+24,y,x+28,y+2,x+24,y+4,x+20,y+4],paint)
+        line(edge,x+8,y+1,x+18,y+1);line(hot,x+21,y+1,x+24,y+1)
+      }
+      box(28,24,11,3,plate);line(paint,28,25,34,25)
+      for(const x of [45,49])box(x,18,2,2,hot)
+    }else{
+      jet(15,20+dir,1)
+      line(hot,45,18,51,17,55,18)
+      line(edge,25,21,32,20)
+    }
   }
   // One-pixel keyline for readability against both the lit shallows and deep water.
   for (let y = 0; y < CELL_H; y++)
@@ -694,12 +764,12 @@ export function fishRuns(
   return result;
 }
 const svgCache = new Map<string, string>();
-export function fishSrc(species: SpeciesKey, trait: TraitKey = "normal",mod=0,dye=0) {
-  const key = species + "-" + trait+"."+mod+"."+dye;
+export function fishSrc(species: SpeciesKey, trait: TraitKey = "normal",mod=0,dye=0,frame=0) {
+  const key = species + "-" + trait+"."+mod+"."+dye+"."+frame;
   const prev = svgCache.get(key);
   if (prev) return prev;
   const groups = new Map<string, string>();
-  for (const [x, y, w, c] of fishRuns(species, 0, trait,mod,dye))
+  for (const [x, y, w, c] of fishRuns(species, frame, trait,mod,dye))
     groups.set(
       c,
       (groups.get(c) ?? "") + "M" + x + " " + y + "h" + w + "v1h-" + w + "Z",

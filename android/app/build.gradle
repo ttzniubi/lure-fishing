@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'cn.lurefishing.app'; compileSdk 35
- defaultConfig { applicationId 'cn.lurefishing.app.logbook';minSdk 26;targetSdk 35;versionCode 204;versionName "2.3.1" }
+ defaultConfig { applicationId 'cn.lurefishing.app.riptide';minSdk 26;targetSdk 35;versionCode 205;versionName "2.3.2" }
  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
 }
 dependencies { implementation 'androidx.webkit:webkit:1.12.1' }

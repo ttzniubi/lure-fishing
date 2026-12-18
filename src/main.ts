@@ -1,4 +1,5 @@
 import {mountScan,scanned} from './catch-scan'
+import {machineEffect,testFire} from './machinery'
 import {mountArena} from './arena'
 import './duel.css'
 let leaveArena:(()=>void)|undefined
@@ -16,6 +17,7 @@ import {waters} from './waters'
 import './reef.css'
 import {journalView} from './journal'
 import './journal.css'
+import './dock.css'
 import { fishSrc } from "./fish-art";
 import { foodSrc, FOOD_EFFECTS } from "./food-art";
 import { rodSrc } from "./pixel-art";
@@ -479,6 +481,7 @@ function shorePage(isTank:boolean){
  <div id="game-canvas" class="game-canvas" role="img" aria-label="赛博鱼缸"></div>
  <div class="hud23"><a href="#/maps">${icon("map")}<b>${MAPS[s.activeMap].name}</b> ▸</a><button data-action="fullscreen" aria-label="全屏观赏">⛶</button></div>
  <div class="side23">${(isTank?[['plus','逗鱼','tease-fish'],['fish','鱼群','crew'],['star','变异','mutations']]:[['sun',s.stats.daily===localDay()?'已领':'补给','daily'],['book','图鉴','go-catalog'],['spinning','装备','go-gear']]).map(([i,t,a])=>`<button data-action="${a}" ${t==='已领'?'disabled':''}>${icon(i)}${t}</button>`).join('')}</div>
+ ${isTank?' <button class="raid-dock" data-action="raid23">'+icon("anchor")+'好友偷鱼 ›</button>':''}
  <div class="tide-info"><span id="tank-feedback"></span><span class="meal-tracker"></span></div>
  <button class="fullscreen-exit pixel-btn gold" data-action="exit-fullscreen">退出全屏 ×</button>
  </div>
@@ -492,20 +495,52 @@ function shorePage(isTank:boolean){
 function studio(){
  const p=pet()
  let mod=p.mod??0,dye=p.dye??0
- modal('鱼身工坊',`<form id="skin23"><div class="skinView" style="background-image:url('${landscapeSrc(S().activeMap,'depth')}')"><img alt="外观预览"></div>
- <input aria-label="伙伴名字" required name="nickname" placeholder="给鱼起名" maxlength="14" value="${esc(p.name)}">
- <div class="skinrow">${styles.map((v,i)=>`<button type="button" data-mod="${i}" style="--paint:${v.color}">${v.name}</button>`).join('')}</div>
- <div class="skinrow">${dyes.map((v,i)=>`<button type="button" data-dye="${i}" style="--paint:${styles[i].color}"><i></i>${v}</button>`).join('')}</div>
- <div class="skinNote"></div><div class="mini-stats"></div><button class="pixel-btn mint" type="submit">保存造型与名字</button></form>`,'workshop')
+ const presets=(ids:number[])=>ids.map(i=>`<button type="button" data-mod="${i}" style="--paint:${styles[i].color}">${i>=5?`<img src="${fishSrc(p.species,p.trait,i,dye)}" alt="">`:''}${styles[i].name}</button>`).join('')
+ modal('鱼身改造工坊',`<form id="skin23">
+ <div class="skinView hangar" style="background-image:linear-gradient(90deg,#06172e69,#051c3177),url('${landscapeSrc(S().activeMap,'depth')}')">
+ <strong></strong><span class="mk"></span><img alt="外观预览"><i class="m-target"></i>
+ <button type="button" class="try-fire"></button></div>
+ <div class="skinrow mechs">${presets([5,6,7])}</div>
+ <div class="skinrow organic">${presets([0,1,2,3,4])}</div>
+ <div class="skinNote"></div><div class="mini-stats"></div>
+ <div class="skinrow coatings">${dyes.map((v,i)=>`<button type="button" data-dye="${i}" style="--paint:${styles[i].color}"><i></i>${v}</button>`).join('')}</div>
+ <div class="skin-save"><input aria-label="伙伴名字" required name="nickname" placeholder="给鱼起名" maxlength="14" value="${esc(p.name)}">
+ <button class="pixel-btn mint" type="submit">保存改造</button></div></form>`,'workshop')
  const f=modalRoot.querySelector<HTMLFormElement>('#skin23')!
- const paint=()=>{
- f.querySelector('img')!.src=fishSrc(p.species,p.trait,mod,dye)
- f.querySelectorAll<HTMLButtonElement>('.skinrow button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mod===String(mod)||b.dataset.dye===String(dye))))
- f.querySelector('.skinNote')!.textContent=styles[mod].note+' · 染色不影响属性'
- const stats=petStats(S(),{...p,mod})
- f.querySelector('.mini-stats')!.innerHTML=Object.values(stats).map((n,i)=>'<div><strong>'+n+'</strong><span>'+['体力','攻击','防御','速度'][i]+'</span></div>').join('')
+ const view=f.querySelector<HTMLElement>('.hangar')!,sprite=view.querySelector('img')!,test=view.querySelector<HTMLButtonElement>('.try-fire')!
+ const fire=()=>{
+   if(mod<5)return
+   view.querySelectorAll('.m-particle').forEach(el=>el.remove())
+   machineEffect(view,sprite,mod,false,true,S().settings.sound,!S().settings.reducedMotion)
  }
- f.querySelectorAll<HTMLButtonElement>('.skinrow button').forEach(b=>b.onclick=()=>{if(b.dataset.mod)mod=Number(b.dataset.mod);else dye=Number(b.dataset.dye);paint()})
+ test.onclick=fire
+ const paint=()=>{
+   sprite.src=fishSrc(p.species,p.trait,mod,dye)
+   view.classList.toggle('armed',mod>=5)
+   view.style.setProperty('--paint',styles[mod].color)
+   view.querySelector('strong')!.textContent=styles[mod].name
+   view.querySelector('.mk')!.textContent=mod>=5?'MK / 0'+(mod-4):SPECIES[p.species].name
+   test.hidden=mod<5
+   test.textContent=testFire[mod]??""
+   f.querySelectorAll<HTMLButtonElement>('.skinrow button').forEach(b=>{
+     b.setAttribute('aria-pressed',String(b.dataset.mod===String(mod)||b.dataset.dye===String(dye)))
+     const preview=b.querySelector('img')
+     if(preview)preview.src=fishSrc(p.species,p.trait,Number(b.dataset.mod),dye)
+   })
+   f.querySelector('.skinNote')!.textContent=styles[mod].note
+   const stats=petStats(S(),{...p,mod}), base=Object.values(petStats(S(),{...p,mod:0}))
+   f.querySelector('.mini-stats')!.innerHTML=Object.values(stats).map((n,i)=>{
+     const d=n-base[i]
+     return `<div><strong>${n}${d?`<em class="${d>0?'plus':'minus'}">${d>0?'+':''}${d}</em>`:''}</strong><span>${['体力','攻击','防御','速度'][i]}</span></div>`
+   }).join('')
+ }
+ f.querySelectorAll<HTMLButtonElement>('.skinrow button').forEach(b=>b.onclick=()=>{
+   view.querySelectorAll('.m-particle').forEach(el=>el.remove())
+   sprite.getAnimations().forEach(a=>a.cancel())
+   if(b.dataset.mod)mod=Number(b.dataset.mod);else dye=Number(b.dataset.dye)
+   paint()
+   if(b.dataset.mod&&mod>=5)requestAnimationFrame(fire)
+ })
  paint()
  f.onsubmit=e=>{
  e.preventDefault();e.stopPropagation()
@@ -1122,7 +1157,7 @@ function battleLobby() {
    <div class="mini-stats">${Object.values(stats).map((v,i)=>'<div><strong>'+v+'</strong><span>'+['体力','攻击','防御','速度'][i]+'</span></div>').join('')}</div>
    ${pending?btn('继续未完成的对战','resume-battle','coral',`data-id="${pending.id}"`):`<button data-action="start-battle">${icon('trophy')}<div>${p.growth<100?'守卫练习':'守卫挑战'}<small>${p.growth<100?'成长满 100 开启奖励':'胜利 +60 金币 · 其他 +20'}</small></div>›</button>`}
    <button data-action="friend-battle">${icon('star')}<div>好友切磋<small>房间码 · 安卓支持 NFC 邀请</small></div>›</button>
-   <button data-action="raid23">${icon('fish')}<div>偷鱼挑战<small>赢取同款鱼苗 · 好友保留原鱼</small></div>›</button>
+   <button data-action="raid23">${icon('fish')}<div>好友偷鱼<small>诱捕 · 抄网 · 守缸拦截</small></div>›</button>
    <div class="button-row">${btn('鱼身工坊','studio','mint')}${btn('调整装备','go-gear','indigo')}</div></div>`,'lobby23')
 }
 async function playBattle(b: Battle) {
@@ -1462,12 +1497,11 @@ async function handleAction(el: HTMLElement) {
     case "friend-battle":
     case "start-battle": {
       const state=S(),p=pet(),online=a!=="start-battle",raid=a==="raid23"
-      if(raid&&state.pets.length>=100)throw Error('鱼缸已满，暂时无法参加偷鱼挑战')
       const duel=online?null:matchGuardian(state,p.id)
       const look=(x:Pet)=>({species:x.species,trait:x.trait,mod:x.mod??0,dye:x.dye??0})
       const me={...look(p),...petStats(state,p),habitat:state.activeMap,stock:raid?[p,...state.pets.filter(x=>x.id!==p.id)].slice(0,6).map(look):undefined}
       const rival=duel?{species:duel.enemy.species,trait:duel.enemy.trait,...duel.b}:null
-      modal(raid?"偷鱼挑战":online?"好友切磋":p.growth<100?"守卫练习":"守卫挑战",'<div id="arena"></div>',"tide")
+      modal(raid?"好友偷鱼":online?"好友切磋":p.growth<100?"守卫练习":"守卫挑战",'<div id="arena"></div>',"tide")
       leaveArena=mountArena(modalRoot.querySelector("#arena")!,me,state.activeMap,rival,state.settings.sound,!state.settings.reducedMotion,
       !online&&p.growth>=100?(win)=>{
         modalDirty=true
@@ -1480,7 +1514,7 @@ async function handleAction(el: HTMLElement) {
           s.pets.push(baby);s.selected=baby.id
         },false)
         modalDirty=true
-      }:undefined)
+      }:undefined,state.pets.length>=100)
       break;
     }
     case "resume-battle": {

@@ -1,5 +1,5 @@
 {
-  "version": "V2.3.3-RIPTIDE",
+  "version": "V2.3.4-PRISM",
   "sourceBranch": "codex/lure-v2-gameplay",
   "species": 10,
   "rods": 8,
@@ -20,5 +20,5 @@
   "club": true,
   "skills": 6,
   "photoCheck": "MobileNetV1",
-  "friendDuel": true, "nurseryRaid": true, "mapRules":8, "fishMods":8, "visitTools":2, "mechanicalMods":3, "fishDyes":5
+  "friendDuel": true, "nurseryRaid": true, "mapRules":8, "fishMods":9, "tankPractice":true, "visitTools":2, "mechanicalMods":4, "fishDyes":5
 }

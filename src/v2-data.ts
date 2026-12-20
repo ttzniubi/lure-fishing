@@ -1,5 +1,5 @@
 import type { GearKey, MapKey, SpeciesKey } from "./data";
-export const GAME_BUILD = "V2.3.3-RIPTIDE";
+export const GAME_BUILD = "V2.3.4-PRISM";
 // Fictional game brands. Capacities are gameplay balance values, not equipment specifications.
 export const RODS: Partial<
   Record<

@@ -71,5 +71,14 @@ export const styles = [
     def: 0,
     spd: 6,
   },
+  {
+    name: "棱镜激光",
+    note: "聚能激光 · 普攻无视 40% 防御，体力 −6",
+    color: "#ee99ff",
+    hp: -6,
+    atk: 1,
+    def: 0,
+    spd: 1,
+  },
 ] as const;
 export const dyes = ["原色", "珊瑚", "冰蓝", "紫晶", "琥珀"];

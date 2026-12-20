@@ -8,6 +8,7 @@ export const kits = [
   "机炮",
   "火箭",
   "推进器",
+  "激光",
 ];
 export const testFire = [
   "",
@@ -18,6 +19,7 @@ export const testFire = [
   "试射机炮",
   "发射火箭",
   "喷射加速",
+  "试射激光",
 ];
 export function machineEffect(
   stage: HTMLElement,
@@ -43,7 +45,8 @@ export function machineEffect(
     playTone(sound, "click");
     return;
   }
-  if (preview)
+  if (mod === 8) playTone(sound, "laser");
+  else if (preview)
     playTone(sound, mod === 5 ? "catch" : mod === 6 ? "hit" : "feed");
   function part(
     kind: string,
@@ -99,6 +102,70 @@ export function machineEffect(
       ).style.background = i % 2 ? color : "#fff8ca";
     }
   };
+  if (mod === 8) {
+    const x = cx + d * width * 0.31,
+      y = cy - height * 0.25,
+      dx = target - x,
+      dy = endY - y;
+    const angle = Math.atan2(dy, dx),
+      len = Math.hypot(dx, dy);
+    const flash = part(
+      "m-prism",
+      x,
+      y,
+      [
+        { opacity: 0, transform: "scale(0.15)" },
+        { opacity: 1, transform: "scale(1.25)", offset: 0.62 },
+        { opacity: 1, transform: "scale(.62)", offset: 0.75 },
+        { opacity: 0, transform: "scale(.18)" },
+      ],
+      545,
+    );
+    flash.style.color = "#efa5ff";
+    for (let n = 0; n < 9; n++) {
+      const a = (n * Math.PI * 2) / 9;
+      part(
+        "m-chip",
+        x,
+        y,
+        [
+          {
+            opacity: 0,
+            transform: `translate(${Math.sin(a) * 29}px,${Math.cos(a) * 29}px)`,
+          },
+          { opacity: 1, offset: 0.4 },
+          { opacity: 0.3, transform: "translate(0,0)" },
+        ],
+        258,
+        n * 8,
+      ).style.background = n % 2 ? "#ffd9ff" : "#74f7ff";
+    }
+    const beam = part(
+      "m-ray",
+      x,
+      y,
+      [
+        { opacity: 0, transform: `rotate(${angle}rad) scale(0,.2)` },
+        {
+          opacity: 1,
+          offset: 0.1,
+          transform: `rotate(${angle}rad) scale(1,1.2)`,
+        },
+        {
+          opacity: 1,
+          offset: 0.63,
+          transform: `rotate(${angle}rad) scale(1,.8)`,
+        },
+        { opacity: 0, transform: `rotate(${angle}rad) scale(1,0)` },
+      ],
+      434,
+      305,
+    );
+    beam.style.width = len + "px";
+    ring(target, endY, 355, "#ed71ff");
+    ring(target, endY, 495, "#78fbff");
+    return;
+  }
   if (mod === 7) {
     for (const n of [-1, 0, 1]) {
       const x = cx - d * width * 0.27,

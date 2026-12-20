@@ -1,3 +1,4 @@
+import {styles} from "./styles-fish";
 import { realtimeURL } from "./auth";
 import { type Fighter, type Fry } from "./combat";
 import { speciesKeys, TRAITS, mapKeys } from "./data";
@@ -22,7 +23,7 @@ function specimen(f: Fry) {
     !speciesKeys.includes(f.species) ||
     !Object.hasOwn(TRAITS, f.trait) ||
     ![f.mod ?? 0, f.dye ?? 0].every(
-      (n, i) => Number.isInteger(n) && n >= 0 && n <= (i === 0 ? 7 : 4),
+      (n, i) => Number.isInteger(n) && n >= 0 && n <= (i === 0 ? styles.length - 1 : 4),
     )
   )
     return;

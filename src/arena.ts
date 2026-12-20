@@ -22,20 +22,22 @@ import { playTone } from "./sound";
 
 function skillIcon(k: number, mod = 0) {
   const d =
-    mod === 5 && k === 0
-      ? "M1 2h10l3 1v1l-3 1H1zM4 7h10l2 1v1l-2 1H4zM0 12h10l3 1v1l-3 1H0z"
-      : mod === 6 && k === 5
-        ? "M14 1h2v5l-6 6H7v-2H5V7H3V6h4zM4 10h2v2H4v2H2v-2h2zM1 15h2v1H1z"
-        : mod === 7 && k === 2
-          ? "M6 1h4v3h3v2h3v4h-3v2h-3v3H6l4-7zM0 3h5v2H0zm2 4h5v2H2zm-2 4h5v2H0z"
-          : [
-              "M0 4h6V2h3V0h2v2h3v2h2v4h-2v2h-2V7H8v2H5v2H1V8h3V6H0zM4 13h6v2H4z",
-              "M1 2h4V1h6v1h4v7h-2v3h-2v2H9v2H7v-2H5v-2H3V9H1zM4 4v5h2V4zm3 0v8h2V4zm3 0v5h2V4z",
-              "M0 2h4v2h2v2h2v4H6v2H4v2H0v-2h2v-2h2V6H2V4H0zm8 0h4v2h2v2h2v4h-2v2h-2v2H8v-2h2v-2h2V6h-2V4H8z",
-              "M3 2h10v2h2v7h-3v3h-2v-2H9v2H7v-2H6v2H4v-3H1V4h2zM4 6v3h3V6zm5 0v3h3V6z",
-              "M6 1h4v5h5v4h-5v5H6v-5H1V6h5z",
-              "M8 0h6v2h-2v2h-2v2h4v2h-2v2h-2v2H8v2H6v2H3v-2h2v-4H1V8h2V6h2V4h2V2h1z",
-            ][k];
+    mod === 8 && k === 0
+      ? "M0 6h5V4h2v3h9v2H7v3H5v-2H0zM9 3h4v1H9zm1 9h5v1h-5zM1 2h2v2H1z"
+      : mod === 5 && k === 0
+        ? "M1 2h10l3 1v1l-3 1H1zM4 7h10l2 1v1l-2 1H4zM0 12h10l3 1v1l-3 1H0z"
+        : mod === 6 && k === 5
+          ? "M14 1h2v5l-6 6H7v-2H5V7H3V6h4zM4 10h2v2H4v2H2v-2h2zM1 15h2v1H1z"
+          : mod === 7 && k === 2
+            ? "M6 1h4v3h3v2h3v4h-3v2h-3v3H6l4-7zM0 3h5v2H0zm2 4h5v2H2zm-2 4h5v2H0z"
+            : [
+                "M0 4h6V2h3V0h2v2h3v2h2v4h-2v2h-2V7H8v2H5v2H1V8h3V6H0zM4 13h6v2H4z",
+                "M1 2h4V1h6v1h4v7h-2v3h-2v2H9v2H7v-2H5v-2H3V9H1zM4 4v5h2V4zm3 0v8h2V4zm3 0v5h2V4z",
+                "M0 2h4v2h2v2h2v4H6v2H4v2H0v-2h2v-2h2V6H2V4H0zm8 0h4v2h2v2h2v4h-2v2h-2v2H8v-2h2v-2h2V6h-2V4H8z",
+                "M3 2h10v2h2v7h-3v3h-2v-2H9v2H7v-2H6v2H4v-3H1V4h2zM4 6v3h3V6zm5 0v3h3V6z",
+                "M6 1h4v5h5v4h-5v5H6v-5H1V6h5z",
+                "M8 0h6v2h-2v2h-2v2h4v2h-2v2h-2v2H8v2H6v2H3v-2h2v-4H1V8h2V6h2V4h2V2h1z",
+              ][k];
   return `<svg viewBox="-2 -2 20 20" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="${d}"/><path fill="#fff" opacity=".7" d="M6 3h3v2H6z"/></svg>`;
 }
 export function mountArena(
@@ -255,7 +257,7 @@ export function mountArena(
         const d = n ? -1 : 1;
         const mod = (n ? b : a).mod ?? 0;
         const mounted =
-          (mod === 5 && k === 0) ||
+          ((mod === 5 || mod === 8) && k === 0) ||
           (mod === 6 && k === 5) ||
           (mod === 7 && k === 2);
         if (mounted)
@@ -269,16 +271,18 @@ export function mountArena(
             motion,
           );
         const traj =
-          mounted && mod !== 7
-            ? "translateX(" + -d * 8 + "%) rotate(" + -d * 4 + "deg)"
-            : [
-                "translateX(" + d * 105 + "%)",
-                "scale(1.25)",
-                "translate(" + d * 120 + "%,65%) rotate(-15deg)",
-                "rotate(-24deg)",
-                "translateY(-28%)",
-                "translateX(" + d * 50 + "%) scale(1.3)",
-              ][k];
+          mounted && mod === 8
+            ? "translateX(" + -d * 2 + "%)"
+            : mounted && mod !== 7
+              ? "translateX(" + -d * 8 + "%) rotate(" + -d * 4 + "deg)"
+              : [
+                  "translateX(" + d * 105 + "%)",
+                  "scale(1.25)",
+                  "translate(" + d * 120 + "%,65%) rotate(-15deg)",
+                  "rotate(-24deg)",
+                  "translateY(-28%)",
+                  "translateX(" + d * 50 + "%) scale(1.3)",
+                ][k];
         el.animate(
           [
             { transform: "none" },

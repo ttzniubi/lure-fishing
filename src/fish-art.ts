@@ -667,10 +667,10 @@ export function fishRuns(
     line('#fff599',40,4,45,8,49,1,53,8,58,5)
     line('#c4792d',41,12,57,12)
     shape([47,9,49,6,51,9,49,11],'#ef4160')
-  }else if(mod>=5 && mod<=7){
+  }else if(mod>=5 && mod<=8){
     // Three layers of braced steel fitted behind the gill. Leave the snout and lateral line visible.
     const plate="#20334c",steel="#536e90",tin="#a1bed3",edge="#edfffa",shadow="#0c162c";
-    const paint=["#f48126","#f34346","#1cc8de"][mod-5],hot=["#ffcd4a","#ff9871","#96fffb"][mod-5]
+    const paint=["#f48126","#f34346","#1cc8de","#c94afc"][mod-5],hot=["#ffcd4a","#ff9871","#96fffb","#ffa9ff"][mod-5]
     const box=(x:number,y:number,w:number,h:number,c:string)=>{for(let i=0;i<h;i++)for(let j=0;j<w;j++)put(x+j,y+i,c)}
     function vent(x:number,y:number,n:number){
       for(let i=0;i<n;i++){const u=x+i*3;line(shadow,u,y,u-1,y+3);line(tin,u+1,y,u,y+3)}
@@ -732,6 +732,32 @@ export function fishRuns(
       }
       box(28,24,11,3,plate);line(paint,28,25,34,25)
       for(const x of [45,49])box(x,18,2,2,hot)
+    }else if(mod===8){
+      // Prismatic rail, three capacitors and a floating split lens.
+      const core=frame===2||frame===4?edge:"#73faff"
+      shape([14,15,20,9,29,12,32,15,23,18],plate)
+      line(paint,14,15,22,10,28,12)
+      line(hot,16,15,24,13,26,14)
+      shape([19,27,29,22,40,23,34,28,26,31,29,27],plate)
+      line(paint,21,27,32,24,37,24,29,29)
+      line(edge,32,25,34,25)
+      for(const x of [24,30,36]){
+        const y=x===30?1:4
+        shape([x,14,x-4,y,x+2,y+2,x+6,13],shadow)
+        shape([x+1,12,x-2,y+2,x+1,y+3,x+4,12],paint)
+        line(hot,x,y+3,x+2,10)
+      }
+      shape([30,13,38,6,54,6,60,9,55,14,41,16],shadow)
+      box(37,8,20,5,steel);box(41,7,15,2,tin)
+      box(41,9,21,3,shadow);box(43,10,22,1,core)
+      for(const x of [42,46,50]){box(x,7,2,2,paint);box(x,12,2,2,hot)}
+      shape([31,11,37,5,42,10,37,15],plate)
+      shape([32,11,37,6,41,10,37,14],paint)
+      shape([34,11,37,7,39,10,37,13],core);box(36,9,2,2,edge)
+      box(55,5,4,10,plate);box(56,6,2,8,tin);box(57,8,2,5,hot)
+      line(paint,59,6,64,5,67,7);line(paint,59,14,64,14,67,12)
+      shape([60,10,64,7,68,10,64,13],paint);line(core,62,10,64,8,66,10,64,12,62,10)
+      box(63,9,2,3,edge);line(core,45,19,50,18,53,16)
     }else{
       jet(15,20+dir,1)
       line(hot,45,18,51,17,55,18)

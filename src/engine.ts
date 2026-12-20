@@ -4,6 +4,7 @@ import { rig, lurePose } from "./rig";
 import { assetUrl } from "./paths";
 import Phaser from "phaser";
 import { Aquarium } from "./aquarium";
+import { TankRange } from "./tank-range";
 import { FoodDisplay } from "./feeding";
 import { FOOD_EFFECTS } from "./food-art";
 import { fishRuns, CELL_W, CELL_H } from "./fish-art";
@@ -322,6 +323,16 @@ class WaterScene extends Phaser.Scene {
     this.game.canvas.parentElement!.dataset.fishMood = kind;
     this.splash(x, y, kind === "chase" ? 0xffc463 : 0x8cf6fb, 10);
   }
+  range?:TankRange;
+  beginRange(){
+    if(!this.ready||this.options.mode!=="tank"||this.range||this.school.meal||!this.fish.length)return
+    const state=this.options.state()
+    this.range=new TankRange(this,state,this.fish,this.fish.length===1?this.textureFor("trout","frost",false,2):"",()=>this.endRange())
+  }
+  endRange(){
+    this.range?.close()
+    this.range=undefined
+  }
   createTank() {
     this.background(this.options.state().activeMap);
     const host=this.game.canvas.parentElement!
@@ -350,10 +361,12 @@ class WaterScene extends Phaser.Scene {
         this.tweens.add({targets:shadow,y:y+5,duration:890+i*102,yoyo:true,repeat:-1})
       }
     }
+    this.events.once("shutdown",()=>this.endRange())
     this.toy = this.add.graphics().setDepth(13);
     this.input.on(
       "pointerdown",
       (p: Phaser.Input.Pointer, objects: unknown[]) => {
+        if(this.range){this.range.tap(p.x,p.y);return}
         if (
           this.options.mode === "tank" &&
           objects.length === 0 &&
@@ -412,6 +425,8 @@ class WaterScene extends Phaser.Scene {
         f = this.petSprite(p, body.x, body.y).setDepth(10);
         f.setInteractive({ useHandCursor: true });
         f.on("pointerdown", () => {
+          if(this.range)return
+          this.selected=f
           this.teaseFish(p.id);
           this.options.onFish?.(p.id);
         });
@@ -454,6 +469,7 @@ class WaterScene extends Phaser.Scene {
   }
   feedFx(id: string, food: FoodKey) {
     if (this.options.mode !== "tank" || this.mealId) return;
+    this.endRange();
     this.mealId = id;
     this.school.serve(food);
     this.foodDisplay = new FoodDisplay(
@@ -584,6 +600,7 @@ class WaterScene extends Phaser.Scene {
       }
     });
     const host = this.game.canvas.parentElement!;
+    this.range?.update(delta,this.aspect);
     if (this.foodDisplay) {
       this.foodDisplay.render();
       host.dataset.surfaceHits = String(

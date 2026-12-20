@@ -19,7 +19,7 @@ test("马口鱼在切换机械和普通改造时始终可见", async ({ page }) 
   const view = page.locator("#skin23 .hangar");
   await expect(view.locator("strong")).toHaveText("焰刃");
   await expect(view.locator(".mk")).toHaveText("马口鱼");
-  for (const mod of [1, 5, 0, 6, 2, 7, 3, 4, 1]) {
+  for (const mod of [1, 5, 0, 6, 2, 7, 3, 8, 4, 1]) {
     await page.locator('[data-mod="' + mod + '"]').click();
     const target = view.locator(".m-target");
     if (mod < 5) {

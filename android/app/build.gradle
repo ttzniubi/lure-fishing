@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'cn.lurefishing.app'; compileSdk 35
- defaultConfig { applicationId 'cn.lurefishing.app.reefview';minSdk 26;targetSdk 35;versionCode 206;versionName "2.3.3" }
+ defaultConfig { applicationId 'cn.lurefishing.app.prism';minSdk 26;targetSdk 35;versionCode 207;versionName "2.3.4" }
  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
 }
 dependencies { implementation 'androidx.webkit:webkit:1.12.1' }

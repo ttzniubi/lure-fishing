@@ -18,6 +18,7 @@ import './reef.css'
 import {journalView} from './journal'
 import './journal.css'
 import './dock.css'
+import './range.css'
 import { fishSrc } from "./fish-art";
 import { foodSrc, FOOD_EFFECTS } from "./food-art";
 import { rodSrc } from "./pixel-art";
@@ -482,6 +483,13 @@ function shorePage(isTank:boolean){
  <div class="hud23"><a href="#/maps">${icon("map")}<b>${MAPS[s.activeMap].name}</b> ▸</a><button data-action="fullscreen" aria-label="全屏观赏">⛶</button></div>
  <div class="side23">${(isTank?[['plus','逗鱼','tease-fish'],['fish','鱼群','crew'],['star','变异','mutations']]:[['sun',s.stats.daily===localDay()?'已领':'补给','daily'],['book','图鉴','go-catalog'],['spinning','装备','go-gear']]).map(([i,t,a])=>`<button data-action="${a}" ${t==='已领'?'disabled':''}>${icon(i)}${t}</button>`).join('')}</div>
  ${isTank?' <button class="raid-dock" data-action="raid23">'+icon("anchor")+'好友偷鱼 ›</button>':''}
+ ${isTank?`<button class="range-toggle" data-action="tank-attack"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/><path d="M10 5V15M5 10H15" stroke="#fff8c6"/></svg>攻击</button>
+ <section hidden class="range-panel" aria-label="鱼缸攻击练习">
+  <div class="range-top"><div><span>攻击练习</span><b class="range-pilot"></b></div><button data-cease>退出 ×</button></div>
+  <div class="range-meter"><b class="range-name"></b><span class="range-health"><i></i></span><strong class="range-hp"></strong></div>
+  <strong class="range-damage" hidden></strong>
+  <div class="range-pad"><small class="range-hint"></small><div><b class="range-count" role="status"></b><button data-next-fish>换目标</button><button data-fire></button></div></div>
+ </section>`:''}
  <div class="tide-info"><span id="tank-feedback"></span><span class="meal-tracker"></span></div>
  <button class="fullscreen-exit pixel-btn gold" data-action="exit-fullscreen">退出全屏 ×</button>
  </div>
@@ -500,7 +508,7 @@ function studio(){
  <div class="skinView hangar" style="background-image:linear-gradient(90deg,#06172e69,#051c3177),url('${landscapeSrc(S().activeMap,'depth')}')">
  <strong></strong><span class="mk"></span><img alt="外观预览"><i class="m-target"></i>
  <button type="button" class="try-fire"></button></div>
- <div class="skinrow mechs">${presets([5,6,7])}</div>
+ <div class="skinrow mechs">${presets([5,6,7,8])}</div>
  <div class="skinrow organic">${presets([0,1,2,3,4])}</div>
  <div class="skinNote"></div><div class="mini-stats"></div>
  <div class="skinrow coatings">${dyes.map((v,i)=>`<button type="button" data-dye="${i}" style="--paint:${styles[i].color}"><i></i>${v}</button>`).join('')}</div>
@@ -1202,6 +1210,13 @@ async function handleAction(el: HTMLElement) {
   const a = el.dataset.action!,
     key = el.dataset.key ?? "",
     recordId = el.dataset.id ?? "";
+  if(a==="tank-attack"){
+    if(S().meal){toast("等鱼群吃完，再开始练习");return}
+    if(!engine?.scene?.ready){toast("鱼缸正在载入，请稍后重试");return}
+    engine.scene.beginRange()
+    return
+  }
+  if(engine?.scene?.range)engine.scene.endRange()
   if (a.startsWith("go-")) {
     go(a.slice(3));
     return;

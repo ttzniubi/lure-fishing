@@ -34,7 +34,7 @@ jobs:
           emulator-boot-timeout: 180
           script: |
             adb install android/app/build/outputs/apk/release/app-release.apk
-            adb shell am start -n cn.lurefishing.app.reefview/cn.lurefishing.app.MainActivity
+            adb shell am start -n cn.lurefishing.app.prism/cn.lurefishing.app.MainActivity
             sleep 30
             adb shell screencap -p /sdcard/course-login.png
             adb pull /sdcard/course-login.png android/course-login.png

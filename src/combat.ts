@@ -36,6 +36,13 @@ export const skills = [
   ["雷暴漩涡", "耗能 4", "高伤害，穿透潜影。被镜潮反击克制", "#ffb673", "ϟ"],
 ] as const;
 export function moveInfo(mod: number | undefined, k: number) {
+  if (mod === 8 && k === 0)
+    return [
+      "聚能激光",
+      "穿甲 · +2能",
+      "蓄能发射光束，忽略目标 40% 防御。可反击或闪避，蓄力两格",
+      "#efa1ff",
+    ] as const;
   if (mod === 5 && k === 0)
     return [
       "机炮连射",
@@ -74,8 +81,9 @@ export const costs = [0, 0, 0, 0, 2, 4];
 export const legal = (u: Unit, k: number) =>
   Number.isInteger(k) && !!skills[k] && u.wait[k] === 0 && u.energy >= costs[k];
 function strike(a: Unit, b: Unit, i: number, j: number) {
+  const armor = b.defense * (a.mod === 8 && i === 0 ? 0.6 : 1);
   const power =
-    Math.round(a.attack * 0.72 - b.defense * 0.53) +
+    Math.round(a.attack * 0.72 - armor * 0.53) +
     (a.speed > b.speed ? 3 : 0) +
     (a.trait === "thunder" ? 6 : a.trait === "flame" ? 4 : 0);
   const hit = [18, 0, 9, 9, 0, 51][i];

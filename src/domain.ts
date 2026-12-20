@@ -19,6 +19,7 @@ import {
 import { RODS, RARITY } from "./v2-data";
 import {styles} from "./styles-fish"
 export interface Pet {
+  fallen?: true;
   mod?:number
   dye?:number
   id: string;
@@ -218,9 +219,20 @@ export function petStats(s: State, p: Pet, map = s.activeMap) {
     speed: sp.speed + mod.spd + Math.floor(level / 2) + (p.trait === "haste" ? 8 : 0),
   };
 }
+// A lost fish keeps its identity, catch history and upgrades, but cannot act.
+export function fallInTank(s:State, id:string) {
+  const target=s.pets.find(p=>p.id===id)
+  if(!target || target.fallen || id===s.selected || s.meal) throw Error("目标不可攻击")
+  target.fallen=true
+}
+export function reviveInTank(s:State,id:string) {
+  const p=s.pets.find(p=>p.id===id)
+  if(!p?.fallen || s.meal) throw Error(s.meal?"等投喂结束再复活":"这尾鱼还活着")
+  delete p.fallen
+}
 export function feed(s: State, petId: string, food: FoodKey, now = Date.now()) {
   const p = s.pets.find((p) => p.id === petId);
-  if (!p) throw Error("没有找到这尾鱼");
+  if (!p || p.fallen) throw Error("没有找到可喂养的鱼");
   if (s.food[food] < 1) throw Error("鱼食用完了，先补充一份");
   const f = FOODS[food];
   s.food[food]--;
@@ -280,7 +292,7 @@ export function finishMeal(s: State, mealId: string, eaters: string[] = []) {
   if (!meal || meal.id !== mealId) return null;
   const portions = eaters
     .slice(0, 12)
-    .filter((id) => s.pets.some((p) => p.id === id));
+    .filter((id) => s.pets.some((p) => !p.fallen && p.id === id));
   while (portions.length < 12) portions.push(meal.selected);
   const counts = new Map<string, number>();
   portions.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
@@ -445,7 +457,7 @@ export function matchGuardian(
   if (s.battles.some((b) => !b.claimed && !b.abandoned))
     throw Error("先完成正在进行的对战");
   const p = s.pets.find((p) => p.id === petId);
-  if (!p) throw Error("先选择一尾鱼");
+  if (!p || p.fallen) throw Error("先选择一尾活鱼");
 
   const species = speciesKeys[Math.floor(rng() * speciesKeys.length)] ?? "bass";
   const enemy = makePet(
@@ -614,6 +626,7 @@ export function validateState(input: unknown): State {
     Array.isArray(v) && v.length <= max ? v : fail();
   const tk = Object.keys(TRAITS) as TraitKey[];
   const pet = (p: any): Pet => ({
+    ...(p.fallen !== undefined && bool(p.fallen) ? {fallen:true as const} : {}),
     id: str(p.id, 100),
     species: key(p.species, speciesKeys),
     name: str(p.name, 24),
@@ -741,7 +754,7 @@ export function validateState(input: unknown): State {
   };
   if (
     !s.pets.length ||
-    !s.pets.some((p) => p.id === s.selected) ||
+    !s.pets.some((p) => !p.fallen && p.id === s.selected) ||
     !s.maps.includes("reed") ||
     !s.maps.includes(s.activeMap)
   )
@@ -758,7 +771,7 @@ export function validateState(input: unknown): State {
   )
     fail();
   if (o.room) s.room = validateRoom(s, o.room);
-  if (s.meal && !s.pets.some((p) => p.id === s.meal!.selected)) fail();
+  if (s.meal && !s.pets.some((p) => !p.fallen && p.id === s.meal!.selected)) fail();
   for (const r of s.records) {
     const entry = (s.collection[r.species] ??= {
       ids: [],

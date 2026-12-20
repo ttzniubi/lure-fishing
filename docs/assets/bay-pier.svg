@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 78" shape-rendering="crispEdges">
+<defs>
+ <g id="post">
+  <path fill="#101932" d="M0 1h2V0h6v1h2v28H0z"/>
+  <path fill="#754440" d="M1 2h7v26H1z"/>
+  <path fill="#3c2b3c" d="M2 5h2v21H2zm4 1h2v19H6z"/>
+  <path fill="#e38a57" d="M1 1h7v2H1zm6 2h1v10H7z"/>
+  <path fill="#ffda82" d="M3 1h4v1H3z"/>
+ </g>
+</defs>
+<g opacity=".45" fill="#0b1731">
+<path d="M0 60h70v3H0zm1 5h37v2H1zm53 1h12v2H54zm-20 4h22v2H34zM0 75h43v2H0z"/>
+</g>
+<use href="#post" x="9" y="46"/><use href="#post" x="54" y="47"/>
+<path fill="#101931" d="M0 47h65v2h2v9H0zM8 58h20v2h-4v3h-5v3h-3v-5H8zm26 0h21v8h-3v-2h-6v-3h-6v-1h-6z"/>
+<path fill="#643645" d="M0 50h65v5H0z"/>
+<path fill="#aa5340" d="M0 49h65v3H0z"/>
+<path fill="#ffaf5a" d="M0 48h65v2H0zM14 53h16v1H14zm29 0h9v1h-9z"/>
+<path fill="#ffe48b" d="M35 48h15v1H35zm19 0h10v1H54z"/>
+<path fill="#412942" d="M5 48h2v8H5zm12 0h2v8h-2zm13 0h2v8h-2zm12 0h2v8h-2zm12 0h2v8h-2z"/>
+<use href="#post" x="3" y="35"/>
+<path fill="#14172f" d="M18 39h14v2h2v7H16v-7h2zM21 36h7v4h-2v-2h-3v2h-2z"/>
+<path fill="#418494" d="M17 42h15v5H17z"/>
+<path fill="#ffe4b3" d="M18 40h14v2H18z"/>
+<path fill="#95e7cf" d="M29 42h3v5h-3z"/>
+<path fill="#132340" d="M20 41h2v3h-2zm7 0h2v3h-2z"/>
+<!-- Angler, waders and tackle vest -->
+<path fill="#111a32" d="M42 13h2v-2h11v2h2v3h5v3h-5v5h-2v3h2v2h5v5h-7v6h1v5h3v3h-9v-2h-1v-6h-2v3h-2v2h1v3H34v-3h3v-3h2v-5h-4V27h2v-2h4v-2h2v-2h-2v-4h1z"/>
+<path fill="#bc3845" d="M42 17h14v-3h-2v-2h-9v2h-2v1h-1z"/>
+<path fill="#ff7049" d="M49 12h5v2h2v2h5v2H49z"/>
+<path fill="#ffdc84" d="M51 12h3v1h-3zm2 2h2v2h-2zm2 2h6v1h-6z"/>
+<path fill="#6c3744" d="M43 18h7v3h-3v2h-3z"/>
+<path fill="#ffad68" d="M51 19h5v4h-2v2h-5v-2h-2v-2h3v1h1z"/>
+<path fill="#151c35" d="M53 19h2v3h-2z"/>
+<path fill="#ffedbe" d="M55 19h1v4h-1zm-4 4h3v1h-3z"/>
+<path fill="#308d89" d="M43 24h5v2h4v2h3v3h-3v4H41v-8h2z"/>
+<path fill="#f35b3e" d="M44 24h4v1h4v1h2v2h-6v-1h-4zM42 25v3h-6v-1h3v-2z"/>
+<path fill="#a2eed8" d="M51 29h4v3h-4zm4 1h4v2h-4z"/>
+<path fill="#203554" d="M42 35h11v4h-9v3h-2v2h-3v-2h2v-4h1zm8 3h4v6h-3z"/>
+<path fill="#57849a" d="M52 36h2v6h-2zm-8 2h2v3h-2z"/>
+<path fill="#f2874e" d="M38 45h6v2h-8v-1h2zm13 0h4v1h2v1h-6z"/>
+<path fill="#14213d" d="M39 26h8v2h2v8H37v-8h2z"/>
+<path fill="#90603e" d="M39 28h7v7h-7z"/>
+<path fill="#ffb351" d="M38 28h8v2h-8zm1 4h4v2h-4z"/>
+<path fill="#ffdc86" d="M44 27h2v4h-2z"/>
+<!-- rod, line, reel -->
+<path fill="none" stroke="#0e1b39" stroke-width="1.6" d="M54 35L88 14 99 9 108 7 114 7"/>
+<path fill="none" stroke="#ffd57e" stroke-width=".75" d="M67 26L88 13.4 99 8.5 108 6.5 114 6.5"/>
+<path fill="none" stroke="#fff2bd" stroke-opacity=".85" stroke-width=".65" d="M114 7Q128 14 136 40"/>
+<path fill="#0e1d37" d="M61 31h5v4h-5z"/>
+<path fill="#ffdd7e" d="M62 32h3v2h-3zM58 29h3v3h-3z"/>
+<path fill="#ff6244" d="M135 38h2v4h-2z"/>
+<path fill="#ffe69e" d="M135 41h2v2h-2zm-7 2h5v1h-5zm11-1h4v1h-4z"/>
+<path fill="#74cedb" d="M126 45h10v1h-10zm12-1h7v1h-7zM3 68h11v1H3zm49-2h8v1h-8zm8 5h12v1H60z"/>
+</svg>

@@ -56,6 +56,7 @@ type Mode = "tank" | "fishing" | "battle";
 interface EngineOptions {
   mode: Mode;
   state: () => State;
+  onFallen?: (id: string) => boolean;
   onFish?: (id: string) => void;
   onStatus?: (s: FishingStatus) => void;
   onCatch?: (
@@ -327,11 +328,13 @@ class WaterScene extends Phaser.Scene {
   beginRange(){
     if(!this.ready||this.options.mode!=="tank"||this.range||this.school.meal||!this.fish.length)return
     const state=this.options.state()
-    this.range=new TankRange(this,state,this.fish,this.fish.length===1?this.textureFor("trout","frost",false,2):"",()=>this.endRange())
+    this.range=new TankRange(this,state,this.fish,this.fish.length===1?this.textureFor("trout","frost",true,2):"",()=>this.endRange(),this.school,this.options.onFallen!)
   }
   endRange(){
-    this.range?.close()
+    if(!this.range)return
+    this.range.close()
     this.range=undefined
+    if(this.sys.isActive())this.refreshTank()
   }
   createTank() {
     this.background(this.options.state().activeMap);
@@ -383,11 +386,12 @@ class WaterScene extends Phaser.Scene {
   refreshTank() {
     if (!this.ready || this.options.mode !== "tank") return;
     const state = this.options.state();
+    const living = state.pets.filter(p=>!p.fallen);
     const pets =
-      state.pets.length <= 30
-        ? state.pets
+      living.length <= 30
+        ? living
         : [
-            ...state.pets.filter((p) => p.id !== state.selected).slice(0, 29),
+            ...living.filter((p) => p.id !== state.selected).slice(0, 29),
             state.pets.find((p) => p.id === state.selected)!,
           ];
 
@@ -491,6 +495,7 @@ class WaterScene extends Phaser.Scene {
     this.options.onMeal?.(meal, [...this.school.eaten]);
   }
   updateTank(delta: number) {
+    if(this.range){this.toy?.clear(); this.range.update(delta,this.aspect);return}
     const result = this.school.step(
       delta / 1000,
       this.options.state().settings.reducedMotion,
@@ -600,7 +605,7 @@ class WaterScene extends Phaser.Scene {
       }
     });
     const host = this.game.canvas.parentElement!;
-    this.range?.update(delta,this.aspect);
+
     if (this.foodDisplay) {
       this.foodDisplay.render();
       host.dataset.surfaceHits = String(

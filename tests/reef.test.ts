@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import {
-  initialState,
+  initialState, fallInTank, reviveInTank, feed, matchGuardian,
   validateState,
   petStats,
   settleCast,
@@ -68,3 +68,20 @@ it("pays for special attacks and applies finisher bonuses symmetrically", () => 
   expect(legal(user, 5)).toBe(false);
   expect(turn({ ...a, poison: 1 }, a, 0, 5).reverse()).toEqual([user, target]);
 });
+
+it("keeps defeated pets out of feeding, selection and battles until revived",()=>{
+  const s=initialState("阿溪")
+  const fish={...s.pets[0],id:"second",mod:8,dye:4,name:"极光"}
+  s.pets.push(fish)
+  expect(()=>fallInTank(s,s.selected)).toThrow()
+  fallInTank(s,"second")
+  const restored=validateState(JSON.parse(JSON.stringify(s)))
+  expect(()=>feed(restored,"second","growth")).toThrow()
+  expect(()=>matchGuardian(restored,"second")).toThrow()
+  expect(()=>validateState({...restored,selected:"second"})).toThrow()
+  expect(()=>validateState({...restored,pets:[restored.pets[0],{...fish,fallen:"no"}]})).toThrow()
+  reviveInTank(restored,"second")
+  expect(restored.pets[1]).toMatchObject({name:"极光",mod:8,dye:4})
+  expect(restored.pets[1].fallen).toBeUndefined()
+  expect(()=>reviveInTank(restored,"second")).toThrow()
+})

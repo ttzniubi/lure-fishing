@@ -1,3 +1,5 @@
+import { RangeSwim } from "./range-swim";
+import type { Aquarium } from "./aquarium";
 import type Phaser from "phaser";
 import { type State, petStats } from "./domain";
 import { playTone } from "./sound";
@@ -36,7 +38,7 @@ const inks = [
 export function practiceDamage(state: State, defense: number) {
   const p = state.pets.find((p) => p.id === state.selected)!;
   const attacker = { ...fighter({ ...p, ...petStats(state, p) }), energy: 4 };
-  // Use a non-attacking opponent for damage calculation. Practice never changes a saved fish.
+  // Only the final blow changes a saved fish.
   const dummy = fighter({
     species: "perch",
     trait: "normal",
@@ -58,7 +60,16 @@ export class TankRange {
   private firedAt = -10000;
   private impact = false;
   private score = 0;
-  private restoreAt = 0;
+  private swim: RangeSwim;
+  private fallen = new Set<Image>();
+  private death?: Point & { at: number; angle: number };
+  private get remaining() {
+    return this.targets.filter((t) => t.hp > 0).length;
+  }
+  private get finished() {
+    return this.death && this.timer - this.death.at >= 1440;
+  }
+
   private dummy?: Image;
   private mod: number;
   private motion: boolean;
@@ -67,8 +78,6 @@ export class TankRange {
   private fireButton: HTMLButtonElement;
   private nextButton: HTMLButtonElement;
   private lastDamage = 0;
-  private start: Point;
-  private lock: Point;
   private lockSince = 0;
   private label: HTMLElement;
   private hp: HTMLElement;
@@ -84,13 +93,15 @@ export class TankRange {
     private state: State,
     private fish: Image[],
     texture: string,
-    exit: () => void,
+    private exit: () => void,
+    school: Aquarium,
+    private onFallen: (id: string) => boolean,
   ) {
     const pet = state.pets.find((p) => p.id === state.selected)!;
     this.mod = pet.mod ?? 0;
     this.motion = !state.settings.reducedMotion;
     this.owner = fish.find((f) => f.getData("petId") === pet.id)!;
-    this.start = { x: this.owner.x, y: this.owner.y };
+
     this.root = scene.game.canvas.parentElement!.closest(".reef-screen")!;
     this.panel = this.root.querySelector<HTMLElement>(".range-panel")!;
     this.ink = scene.add.graphics().setDepth(36);
@@ -110,7 +121,12 @@ export class TankRange {
         defense: 12,
       });
     }
-    this.lock = { x: this.victim.sprite.x, y: this.victim.sprite.y };
+    this.swim = new RangeSwim(
+      school,
+      this.dummy ? [...fish, this.dummy] : fish,
+      this.owner,
+      this.motion,
+    );
     this.root.classList.add("in-range");
     this.panel.hidden = false;
     this.panel.style.setProperty("--attack", styles[this.mod].color);
@@ -123,10 +139,12 @@ export class TankRange {
     this.fireButton = get("[data-fire]") as HTMLButtonElement;
     this.nextButton = get("[data-next-fish]") as HTMLButtonElement;
     get("[data-cease]").onclick = exit;
-    this.nextButton.hidden = this.targets.length === 1;
-    this.nextButton.onclick = () =>
-      this.pick((this.cursor + 1) % this.targets.length);
-    this.fireButton.onclick = () => this.launch();
+    this.nextButton.onclick = () => this.next();
+    this.fireButton.onclick = () => {
+      if (!this.finished) return this.launch();
+      if (this.remaining) this.next();
+      else this.exit();
+    };
     get(".range-pilot").textContent = pet.name;
     this.panel.dataset.weapon = String(this.mod);
     this.panel.dataset.hits = "0";
@@ -144,15 +162,30 @@ export class TankRange {
     return this.timer - this.firedAt;
   }
   private get busy() {
-    return !!this.restoreAt || this.elapsed < reloadAt[this.mod];
+    return !!this.death || this.elapsed < reloadAt[this.mod];
+  }
+  private next() {
+    for (let j = 1; j <= this.targets.length; j++) {
+      const i = (this.cursor + j) % this.targets.length;
+      if (this.targets[i].hp) {
+        this.pick(i);
+        return;
+      }
+    }
   }
   private pick(i: number) {
-    if (this.busy || i === this.cursor) return;
+    if (
+      (this.busy && !this.finished) ||
+      i === this.cursor ||
+      !this.targets[i].hp
+    )
+      return;
+    this.death = undefined;
     this.cursor = i;
-    const f = this.victim.sprite;
-    this.lock = { x: f.x, y: f.y };
+    this.firedAt = -10000;
     this.lockSince = this.timer;
     this.showTarget();
+    this.updateHud();
   }
   private launch() {
     if (this.busy) return;
@@ -167,6 +200,7 @@ export class TankRange {
     let distance = Infinity,
       chosen = -1;
     this.targets.forEach(({ sprite: f }, i) => {
+      if (!this.targets[i].hp) return;
       const d = Math.hypot(
         (x - f.x) / Math.max(60, f.displayWidth * 0.52 + 15),
         (y - f.y) / Math.max(46, f.displayHeight * 0.55 + 12),
@@ -182,10 +216,11 @@ export class TankRange {
     }
   }
   private updateHud() {
-    const waiting = this.restoreAt > this.timer;
     const left = reloadAt[this.mod] - this.elapsed;
-    const phase = waiting
-      ? "recover"
+    const phase = this.death
+      ? this.finished
+        ? "dead"
+        : "dying"
       : left <= 0
         ? "ready"
         : !this.impact
@@ -195,9 +230,16 @@ export class TankRange {
             : "reload";
     if (phase !== this.lastState) {
       this.panel.dataset.phase = this.lastState = phase;
-      this.fireButton.disabled = this.nextButton.disabled = this.busy;
-      this.fireButton.textContent = waiting
-        ? "目标恢复中"
+      this.panel.dataset.remaining = String(this.remaining);
+      this.nextButton.hidden = !!this.death || this.remaining <= 1;
+      this.fireButton.disabled = this.nextButton.disabled =
+        this.busy && !this.finished;
+      this.fireButton.textContent = this.death
+        ? this.finished
+          ? this.remaining
+            ? "锁定下一尾"
+            : "结束攻击"
+          : "目标已死亡"
         : !this.busy
           ? attackNames[this.mod]
           : !this.impact
@@ -205,21 +247,32 @@ export class TankRange {
               ? "棱镜蓄能"
               : "发动攻击"
             : "正在冷却";
-      this.panel.querySelector(".range-hint")!.textContent = waiting
-        ? "击破护盾 · 即将恢复"
+      this.panel.querySelector(".range-hint")!.textContent = this.death
+        ? this.dummy
+          ? "陪练鱼已死亡 · 本场结束"
+          : "目标已死亡 · 可在「鱼群」里复活"
         : this.dummy
-          ? "点陪练鱼试招 · 不消耗资源"
-          : "点其他鱼即可攻击 · 不影响成长";
+          ? "点陪练鱼出招"
+          : "点鱼攻击 · 生命归零会死亡，可手动复活";
+      this.hp.textContent = this.death
+        ? "已死亡  ·  0 / " + this.victim.max
+        : this.victim.hp + " / " + this.victim.max;
     }
-    if (this.busy)
+    if (this.busy && !this.finished)
       this.fireButton.style.setProperty(
         "--reload",
-        100 * clamp(this.elapsed / reloadAt[this.mod]) + "%",
+        100 *
+          clamp(
+            this.death
+              ? (this.timer - this.death.at) / 1440
+              : this.elapsed / reloadAt[this.mod],
+          ) +
+          "%",
       );
     else this.fireButton.style.removeProperty("--reload");
   }
   update(dt: number, aspect: number) {
-    this.timer += dt;
+    this.timer += Math.min(65, dt);
     const a = this.owner,
       b = this.victim.sprite,
       mod = this.mod;
@@ -227,55 +280,39 @@ export class TankRange {
       hitTime = impactAt[mod],
       age = t - hitTime;
     const g = this.ink.clear().setScale(1, aspect);
-    const wave = this.motion ? this.timer / 1000 : 0;
-    const enter = this.motion ? clamp(this.timer / 320) : 1,
-      lock = this.motion ? clamp((this.timer - this.lockSince) / 320) : 1;
-    if (this.dummy) this.dummy.setDisplaySize(256, 128 * aspect);
-    for (const f of this.fish) {
-      const depth = f === a ? 16 : f === b ? 15 : 10;
-      if (f.depth !== depth) f.setDepth(depth);
-      if (f === a || f === b) {
-        f.setAlpha(1);
-        continue;
-      }
-      // Keep bystanders swimming behind the firing lane without changing their saved size.
-      const size = Math.min(f.displayWidth * 0.8, 186);
-      f.setDisplaySize(size, size * 0.5 * aspect).setAlpha(0.72);
-      f.y = mix(f.y, 338 + clamp((f.y - 100) / 350) * 43, enter);
-    }
-    // Align only the two sparring sprites. Their underlying school keeps swimming.
-    const fit = (f: Image) => {
-      const width = Math.min(311, Math.max(217, f.displayWidth));
-      f.setDisplaySize(width, (width * aspect) / 2);
-    };
-    fit(a);
-    fit(b);
-    const ax = mix(this.start.x, 194 + Math.sin(wave * 1.1) * 26, enter);
-    const ay = mix(this.start.y, 272 + Math.cos(wave * 1.5) * 32, enter);
-    const bx = mix(this.lock.x, 598 + Math.cos(wave * 1.24) * 22, lock);
-    const by = mix(this.lock.y, 210 + Math.sin(wave * 1.9) * 38, lock);
+    this.swim.step(dt, aspect, b, this.fallen, t < reloadAt[mod]);
+    const ax = a.x,
+      ay = a.y,
+      bx = b.x,
+      by = b.y;
     const recoil =
       this.motion && age > 0 && age < 405 ? Math.sin((Math.PI * age) / 405) : 0;
     const rush =
       this.motion && [0, 1, 7].includes(mod) && t < hitTime * 2
         ? Math.pow(Math.sin((Math.PI * t) / (2 * hitTime)), 2)
         : 0;
-    a.setFlipX(false)
-      .setAngle(0)
-      .setPosition(mix(ax, bx - 145, rush), mix(ay, by, rush));
-    b.setFlipX(true)
-      .setAngle(-9 * recoil)
-      .setPosition(bx + 38 * recoil, by - 9 * recoil);
-    if (this.restoreAt && this.timer >= this.restoreAt) {
-      this.restoreAt = 0;
-      this.victim.hp = this.victim.max;
-      this.showTarget();
+    a.setPosition(mix(ax, bx - 122, rush), mix(ay, by, rush));
+    if (!this.death) {
+      b.setAngle(b.angle - 10 * recoil).setPosition(
+        bx + Math.min(38, Math.max(0, 721 - bx)) * recoil,
+        by - 9 * recoil,
+      );
     }
     if (!this.impact && age >= 0 && this.firedAt >= 0) {
       this.impact = true;
-      this.lastDamage = practiceDamage(this.state, this.victim.defense);
-      this.victim.hp = Math.max(0, this.victim.hp - this.lastDamage);
-      if (!this.victim.hp) this.restoreAt = this.timer + 1590;
+      this.lastDamage = Math.min(
+        this.victim.hp,
+        practiceDamage(this.state, this.victim.defense),
+      );
+      if (this.lastDamage === this.victim.hp) {
+        if (b !== this.dummy && !this.onFallen(b.getData("petId"))) {
+          this.exit();
+          return;
+        }
+        this.fallen.add(b);
+        this.death = { x: b.x, y: b.y, angle: b.angle, at: this.timer };
+      }
+      this.victim.hp -= this.lastDamage;
       this.score++;
       this.showTarget();
       this.shotLabel.textContent = "−" + this.lastDamage;
@@ -293,11 +330,54 @@ export class TankRange {
         ) + "%";
       this.shotLabel.style.opacity = String(clamp((815 - age) / 245));
     }
-    b.setAlpha(this.restoreAt ? 0.55 : 1);
+    if (this.death) {
+      const d = this.death,
+        u = clamp((this.timer - d.at) / 1440);
+      const roll = clamp((u - 0.08) * 2.25),
+        fade = clamp((u - 0.58) / 0.42);
+      if (this.motion) {
+        b.setPosition(
+          d.x +
+            (1 - Math.pow(1 - u, 5)) * Math.min(42, Math.max(0, 704 - d.x)) -
+            20 * u,
+          d.y -
+            19 * Math.sin(u * Math.PI * 2) +
+            Math.min(132, 427 - d.y) * u * u,
+        ).setAngle(
+          mix(d.angle, b.flipX ? 178 : -178, roll * roll * (3 - 2 * roll)),
+        );
+      }
+      b.setTint(u < 0.12 ? 0xff9582 : 0x8597ab)
+        .setAlpha(1 - fade)
+        .setVisible(!this.finished);
+      if (this.motion)
+        for (let i = 0; i < 21; i++) {
+          const k = clamp((u - (i % 5) * 0.054) / 0.76);
+          const dx = Math.cos(i * 2.4) * (38 + 98 * k);
+          const dy = Math.sin(i * 2.4) * 40 - 123 * k;
+          if (i % 3)
+            g.fillStyle(i % 2 ? 0xaefdf7 : 0xffda92, 1 - k).fillRect(
+              d.x + dx,
+              d.y / aspect + dy,
+              7 - 3 * k,
+              7 - 3 * k,
+            );
+          else
+            g.lineStyle(2, 0xd2ffff, 1 - k).strokeCircle(
+              d.x + dx,
+              d.y / aspect + dy,
+              4 + k * 7,
+            );
+        }
+    }
     this.updateHud();
     const x = b.x,
       y = b.y / aspect,
-      r = b.displayWidth * 0.51;
+      r =
+        b.displayWidth * 0.51 +
+        (this.motion
+          ? 32 * (1 - clamp((this.timer - this.lockSince) / 310)) ** 2
+          : 0);
     const c = inks[mod];
     const line = (
       x0: number,
@@ -327,13 +407,14 @@ export class TankRange {
       alpha = 1,
     ) => g.lineStyle(size, color, alpha).strokeCircle(x, y, r);
     const aim = age >= 0 && age < 410 ? c : 0xffab73;
-    for (const i of [-1, 1])
-      for (const j of [-1, 1]) {
-        const xx = x + i * r,
-          yy = y + j * r * 0.48;
-        line(xx, yy, xx - i * 22, yy, 4, aim, 0.98);
-        line(xx, yy, xx, yy - j * 16, 4, aim, 0.98);
-      }
+    if (!this.death)
+      for (const i of [-1, 1])
+        for (const j of [-1, 1]) {
+          const xx = x + i * r,
+            yy = y + j * r * 0.48;
+          line(xx, yy, xx - i * 22, yy, 4, aim, 0.98);
+          line(xx, yy, xx, yy - j * 16, 4, aim, 0.98);
+        }
     const baseY = a.y / aspect;
     const above = baseY - a.displayWidth * 0.36;
     g.fillStyle(0x07172b, 0.8).fillTriangle(
@@ -354,7 +435,10 @@ export class TankRange {
     );
     if (t > reloadAt[mod]) return;
     const mx = a.x + a.displayWidth * (mod === 8 ? 0.31 : 0.32);
-    const my = baseY - a.displayWidth * ([5, 6, 8].includes(mod) ? 0.125 : 0);
+    const my =
+      baseY -
+      a.displayWidth * ([5, 6, 8].includes(mod) ? 0.125 : 0) +
+      (Math.sin(a.rotation) * a.displayWidth * 0.31) / aspect;
     const endX = x - b.displayWidth * 0.17;
     if (!this.motion) {
       if (age >= 0 && age < 240) line(mx, my, endX, y, 6, c);
@@ -488,7 +572,7 @@ export class TankRange {
   close() {
     this.ink.destroy();
     this.dummy?.destroy();
-    for (const f of this.fish) if (f.active) f.setAlpha(1).setDepth(10);
+    this.swim.finish();
     this.panel.hidden = true;
     this.fireButton.onclick = this.nextButton.onclick = null;
     this.panel.querySelector<HTMLElement>("[data-cease]")!.onclick = null;

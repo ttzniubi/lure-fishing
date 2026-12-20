@@ -31,7 +31,7 @@ export default defineConfig({
               ),
           )
           .map((f) => `assets/${f}`);
-        publicFiles.push(
+        publicFiles.push("assets/bay-pier.svg",
           ...readdirSync("public/survey").map((f) => `survey/${f}`),
         );
         const hash = createHash("sha256").update(

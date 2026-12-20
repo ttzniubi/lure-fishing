@@ -14,6 +14,7 @@ test("马口鱼在切换机械和普通改造时始终可见", async ({ page }) 
     Object.assign(state.pets[0], { species: "palechub", name: "马口鱼", mod: 1 });
     localStorage[key] = JSON.stringify(state);
   });
+  await page.goto("/#/tank");
   await page.reload();
   await page.locator("[data-action=studio]").click();
   const view = page.locator("#skin23 .hangar");

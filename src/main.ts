@@ -19,12 +19,14 @@ import {journalView} from './journal'
 import './journal.css'
 import './dock.css'
 import './range.css'
+import './bay.css'
 import { fishSrc } from "./fish-art";
 import { foodSrc, FOOD_EFFECTS } from "./food-art";
 import { rodSrc } from "./pixel-art";
 import { landscapeSrc } from "./landscape";
 import { RODS, RARITY, GAME_BUILD } from "./v2-data";
 import {
+  fallInTank, reviveInTank,
   beginMeal,
   finishMeal,
   settleFishing,
@@ -284,7 +286,7 @@ function render() {
   const s = S();
   if(route!=="gear")shop23=false
   const nav = [
-    ["home", "home", "发现"],
+    ["home", "home", IS_STUDY?"发现":"主页"],
     ["maps", "map", "水域地图"],
     ["fishing", "anchor", "像素钓场"],
     ["tank", "fish", "赛博鱼缸"],
@@ -307,13 +309,13 @@ function render() {
         `<a href="#/${k==='snap'?route:k}" ${k==='snap'?'data-action="record-photo" aria-label="拍照记鱼获"':""} class="${route === k ? "active" : ""}" ${route === k ? 'aria-current="page"' : ""}>${icon(i)}<span>${t}</span></a>`,
     )
     .join("")}</nav>`;
-  if (route === "home" || route === "tank") {
+  if ((IS_STUDY && route === "home") || route === "tank") {
     tankReady = mountTank();
     void tankReady.catch(() => {});
   }
   if (route === "fishing") void mountFishing();
   if (route === "maps" && mapTab === "spots") void mountSpots();
-  if (route === "journal") void loadThumbnails();
+  if (route === "journal" || route === "home") void loadThumbnails();
   if (route === "club")
     mountClub(document.getElementById("club")!, s, esc, toast);
   if (route === "gear")
@@ -475,30 +477,56 @@ function theatre(extra = "") {
 function badge23(p:Pet){
  return `<div class="pet-id"><button aria-label="选择鱼群与查看属性" data-action="crew">${fishImage(p)}<div><strong>${esc(p.name)}</strong><small>${lengthOf(p)} cm · ${stageOf(p)} · ${styles[p.mod??0].name}</small><i><b style="width:${Math.max(2,p.growth/2)}%"></b></i></div></button><button data-action="studio">${icon("prism")}改造</button><button data-action="food-bag"><img src="${foodSrc(selectedFood)}" alt="">鱼食</button><button data-action="quick-feed" ${S().meal?'disabled':''}>投喂 ×${S().food[selectedFood]}</button></div>`
 }
-function shorePage(isTank:boolean){
+function bayPage(){
+ const s=S(), map=MAPS[s.activeMap], daily=s.stats.daily===localDay()
+ const latest=s.records.slice(0,3)
+ const cards=latest.length?latest.map(r=>`<button class="bay-catch" data-action="record-detail" data-id="${esc(r.id)}">
+   ${r.photoId?`<img class="bay-photo" data-photo="${esc(r.photoId)}" alt="${SPECIES[r.species].name}">`:fishImage({species:r.species})}
+   <span>${SPECIES[r.species].name}</span><b>${r.length} <small>cm</small></b>
+   </button>`).join(""):map.species.slice(0,3).map(k=>`<button class="bay-catch" data-action="species-detail" data-key="${k}">${fishImage({species:k})}<span>${SPECIES[k].name}</span></button>`).join("")
+ return `<div class="bay${s.settings.reducedMotion?' calm':''}">
+   <section class="bay-shore" style="--shore:url('${landscapeSrc(s.activeMap)}')">
+     <a class="bay-place" href="#/maps"><small><i></i> ${map.en}　/　0${map.index+1}</small><h1>${map.name}<b>⌄</b></h1></a>
+     <button class="bay-gift" data-action="daily" ${daily?"disabled":""}>${icon(daily?"check":"sun")}${daily?"已领":"补给"}</button>
+     <div class="bay-light"></div><img class="bay-pier" src="${assetUrl('assets/bay-pier.svg')}" alt="">
+     <div class="bay-play"><span>${waters[s.activeMap][0]} · ${rig(s.equipped).motion.label}</span>
+     <button data-action="go-fishing">进入钓场 <b>▶</b></button></div>
+   </section>
+   <div class="bay-deck">
+    <a class="bay-rig" href="#/gear"><div><small>路亚搭配</small><strong>${GEAR[s.equipped.rod].name}</strong></div>
+    <div>${(['rod','reel','lure'] as const).map(slot=>gearArt(s.equipped[slot])).join('')}</div><b>›</b></a>
+    <section class="bay-log">
+     <header><h2>${latest.length?"最近渔获":"本水域鱼种"}</h2><a href="#/${latest.length?'journal':'catalog'}">${latest.length?'全部记录':'鱼种图鉴'} ›</a></header>
+     <div class="bay-haul">${cards}${latest.length>0&&latest.length<3?`<button class="bay-snap" data-action="record-photo">${icon("camera")}记录渔获</button>`:''}</div>
+    </section>
+    <div class="bay-doors">
+    <a href="#/tank" style="--door:url('${landscapeSrc(s.activeMap,'depth')}')">${fishImage(pet())}<strong>赛博鱼缸</strong><small>${s.pets.filter(p=>!p.fallen).length} 尾在养　›</small></a>
+    <button data-action="battle-lobby" style="--door:url('${landscapeSrc('lava','depth')}')">${fishImage({species:"pike",trait:"flame"})}<strong>水域对战</strong><small>好友 · 守卫　›</small></button>
+    </div>
+   </div>
+ </div>`
+}
+function reefPage(){
  const s=S(),p=pet()
  return `<div class="reef">
  <div class="theatre reef-screen">
  <div id="game-canvas" class="game-canvas" role="img" aria-label="赛博鱼缸"></div>
  <div class="hud23"><a href="#/maps">${icon("map")}<b>${MAPS[s.activeMap].name}</b> ▸</a><button data-action="fullscreen" aria-label="全屏观赏">⛶</button></div>
- <div class="side23">${(isTank?[['plus','逗鱼','tease-fish'],['fish','鱼群','crew'],['star','变异','mutations']]:[['sun',s.stats.daily===localDay()?'已领':'补给','daily'],['book','图鉴','go-catalog'],['spinning','装备','go-gear']]).map(([i,t,a])=>`<button data-action="${a}" ${t==='已领'?'disabled':''}>${icon(i)}${t}</button>`).join('')}</div>
- ${isTank?' <button class="raid-dock" data-action="raid23">'+icon("anchor")+'好友偷鱼 ›</button>':''}
- ${isTank?`<button class="range-toggle" data-action="tank-attack"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/><path d="M10 5V15M5 10H15" stroke="#fff8c6"/></svg>攻击</button>
- <section hidden class="range-panel" aria-label="鱼缸攻击练习">
-  <div class="range-top"><div><span>攻击练习</span><b class="range-pilot"></b></div><button data-cease>退出 ×</button></div>
+ <div class="side23">${[['plus','逗鱼','tease-fish'],['fish','鱼群','crew'],['star','变异','mutations']].map(([i,t,a])=>`<button data-action="${a}">${icon(i)}${t}</button>`).join('')}</div>
+ <button class="raid-dock" data-action="raid23">${icon("anchor")}好友偷鱼 ›</button>
+ <button class="duel-dock" data-action="battle-lobby">${icon("trophy")}水域对战 ›</button>
+ <button class="range-toggle" data-action="tank-attack"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/><path d="M10 5V15M5 10H15" stroke="#fff8c6"/></svg>攻击</button>
+ <section hidden class="range-panel" aria-label="鱼缸攻击">
+  <div class="range-top"><div><span>鱼缸攻击</span><b class="range-pilot"></b></div><button data-cease>退出 ×</button></div>
   <div class="range-meter"><b class="range-name"></b><span class="range-health"><i></i></span><strong class="range-hp"></strong></div>
   <strong class="range-damage" hidden></strong>
   <div class="range-pad"><small class="range-hint"></small><div><b class="range-count" role="status"></b><button data-next-fish>换目标</button><button data-fire></button></div></div>
- </section>`:''}
+ </section>
  <div class="tide-info"><span id="tank-feedback"></span><span class="meal-tracker"></span></div>
  <button class="fullscreen-exit pixel-btn gold" data-action="exit-fullscreen">退出全屏 ×</button>
  </div>
  <div id="petbar">${badge23(p)}</div>
- ${isTank?`<div class="trick23">${Object.entries(tricks).map(([k,v],i)=>`<button data-action="trick" data-key="${k}">${icon(['shell','fish','star','fly'][i])}${v[0]}</button>`).join('')}</div>`:''}
- <div class="tiles23">
- <button data-action="go-fishing" style="--art:url('${landscapeSrc(s.activeMap)}')"><b>像素钓场</b><span>${waters[s.activeMap][0]}　›</span></button>
- <button data-action="battle-lobby" style="--art:url('${landscapeSrc('lava','depth')}')"><img src="${fishSrc('pike','flame')}" alt=""><b>水域对战</b><span>好友 · 守卫　›</span></button>
- </div></div>`
+ <div class="trick23">${Object.entries(tricks).map(([k,v],i)=>`<button data-action="trick" data-key="${k}">${icon(['shell','fish','star','fly'][i])}${v[0]}</button>`).join('')}</div></div>`
 }
 function studio(){
  const p=pet()
@@ -562,7 +590,7 @@ function crew(){
 }
 
 function homePage() {
-  if(!IS_STUDY)return shorePage(false)
+  if(!IS_STUDY)return bayPage()
   const s = S(),
     p = pet();
   return `${heading("A LITTLE ESCAPE BY THE WATER", `${esc(s.profile.name)}，<br class="mobile-break">今天也去水边吧。`, "一竿、一尾、一片属于你的像素水域。", btn(`${icon("camera")} 拍照记鱼获`, "record-photo", "coral"))}<div class="home-main"><section class="home-water">${sectionHead("YOUR LITTLE OCEAN", "把这一尾，养成你的传说。", `<a href="#/tank" class="text-link">进入鱼缸</a>`)}${theatre()}<div class="water-caption"><div>${badge(TRAITS[p.trait].name)} <strong>${esc(p.name)}</strong><span>${lengthOf(p)} cm · ${stageOf(p)}</span></div>${btn("喂它一点好吃的", "food-bag", "mint")}</div></section><aside class="home-aside"><article class="expedition"><img src="${landscapeSrc(s.activeMap)}" alt="${MAPS[s.activeMap].name}钓场"><div><span class="eyebrow">${MAPS[s.activeMap].en}</span><h2>下一竿，<br>会有什么惊喜？</h2><p>真实操控抛投与收线，钓到的鱼可以带回水域。</p>${btn("去像素钓场", "go-fishing", "gold")}</div></article><div class="daily-card">${icon("sun")}<div><h3>今日水边补给</h3><p>40 金币 + 成长颗粒 ×2</p></div>${btn(s.stats.daily === localDay() ? "已领取" : "领取", "daily", "mint", s.stats.daily === localDay() ? "disabled" : "")}</div></aside></div>${statsRow()}<div class="dashboard-bottom"><section>${sectionHead("PACK LIGHT. PLAY MORE.", "带上装备，出发。", `<a href="#/gear" class="text-link">装备墙</a>`)}<div class="quick-grid">${[
@@ -582,6 +610,8 @@ function homePage() {
     )}</div></section><section>${sectionHead("FIELD NOTES", "最近的鱼获", `<a class="text-link" href="#/journal">全部</a>`)}${s.records.length ? recordRow(s.records[0]) : `<div class="first-record">${icon("camera")}<p>第一尾值得纪念的鱼，<br>等你来记录。</p>${btn("记一笔", "record-photo", "indigo")}</div>`}</section></div>`;
 }
 function petCard(p: Pet) {
+  if(p.fallen)return `<button class="pet-card lost-pet" data-action="revive-pet" data-id="${esc(p.id)}"><div class="pet-image">${fishImage(p)}</div><strong>${esc(p.name)}</strong><span>已死亡</span><b>复活 ↻</b></button>`
+
   return `<button class="pet-card ${p.id === S().selected ? "selected" : ""}" data-action="select-pet" data-id="${p.id}" aria-pressed="${p.id === S().selected}"><div class="pet-image" style="--accent:${TRAITS[p.trait].color};--fish-size:${Math.max(90, fishWidth(lengthOf(p)) * 1.38)}px">${fishImage(p)}</div><div class="pet-card-copy"><strong>${esc(p.name)}</strong><span>${lengthOf(p)} <small>cm</small></span></div><div class="pet-meta">${badge(TRAITS[p.trait].name, p.trait === "normal" ? "muted" : "violet")}<small>${stageOf(p)}</small></div><div class="progress"><i style="width:${p.growth / 2}%"></i></div></button>`;
 }
 function petDetails(p: Pet) {
@@ -599,7 +629,7 @@ const tricks = {
   school: ["集结", "召来了鱼群，一起环游。"],
 };
 function tankPage() {
-  if(!IS_STUDY)return shorePage(true)
+  if(!IS_STUDY)return reefPage()
   return `${heading("A WORLD THAT GROWS WITH YOU", "我的赛博鱼缸", "从实拍鱼获到像素伙伴，每一尾都有自己的大小与成长。", btn("切换水域", "go-maps", "indigo"))}<div class="tank-layout"><div>${theatre("large-theatre")}<div class="tank-interaction"><span id="tank-feedback" role="status">点鱼试试五种反应，点水面让鱼群靠过来。</span><div class="button-row">${btn("逗逗伙伴", "tease-fish", "indigo")}${btn(`投喂 · ${FOODS[selectedFood].name}`, "quick-feed", "gold", S().meal ? "disabled" : "")}</div><div class="tricks">${Object.entries(
     tricks,
   )
@@ -633,6 +663,10 @@ async function mountTank() {
   engine = new Engine(host, {
     mode: "tank",
     state: S,
+    onFallen: (id) => {
+      try { mutate(s=>fallInTank(s,id),false); return true }
+      catch(e){ toast((e as Error).message);return false }
+    },
     onFish: (id) => {
       mutate((s) => (s.selected = id), false);
       refreshPetUI();
@@ -1211,7 +1245,7 @@ async function handleAction(el: HTMLElement) {
     key = el.dataset.key ?? "",
     recordId = el.dataset.id ?? "";
   if(a==="tank-attack"){
-    if(S().meal){toast("等鱼群吃完，再开始练习");return}
+    if(S().meal){toast("等鱼群吃完再攻击");return}
     if(!engine?.scene?.ready){toast("鱼缸正在载入，请稍后重试");return}
     engine.scene.beginRange()
     return
@@ -1250,6 +1284,13 @@ async function handleAction(el: HTMLElement) {
       break;
     case "studio":studio();break
     case "crew":crew();break
+    case "revive-pet":{
+      mutate(s=>reviveInTank(s,recordId),false)
+      engine?.refresh()
+      refreshPetUI()
+      toast("复活成功，已回到鱼缸")
+      break
+    }
     case "select-pet":
       if(modalRoot.querySelector('.crew23'))closeModal()
       mutate((s) => (s.selected = recordId), false);
@@ -1514,7 +1555,7 @@ async function handleAction(el: HTMLElement) {
       const state=S(),p=pet(),online=a!=="start-battle",raid=a==="raid23"
       const duel=online?null:matchGuardian(state,p.id)
       const look=(x:Pet)=>({species:x.species,trait:x.trait,mod:x.mod??0,dye:x.dye??0})
-      const me={...look(p),...petStats(state,p),habitat:state.activeMap,stock:raid?[p,...state.pets.filter(x=>x.id!==p.id)].slice(0,6).map(look):undefined}
+      const me={...look(p),...petStats(state,p),habitat:state.activeMap,stock:raid?[p,...state.pets.filter(x=>x.id!==p.id&&!x.fallen)].slice(0,6).map(look):undefined}
       const rival=duel?{species:duel.enemy.species,trait:duel.enemy.trait,...duel.b}:null
       modal(raid?"好友偷鱼":online?"好友切磋":p.growth<100?"守卫练习":"守卫挑战",'<div id="arena"></div>',"tide")
       leaveArena=mountArena(modalRoot.querySelector("#arena")!,me,state.activeMap,rival,state.settings.sound,!state.settings.reducedMotion,
